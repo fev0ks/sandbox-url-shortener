@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -113,6 +114,48 @@ func TestSignup_RejectsInvalidInput(t *testing.T) {
 			}
 			if len(repo.accounts) != 0 {
 				t.Error("invalid signup reached the repository")
+			}
+		})
+	}
+}
+
+// brokenAccountRepo fails to load accounts, as during a database outage.
+type brokenAccountRepo struct {
+	*fakeRepo
+	err error
+}
+
+func (r brokenAccountRepo) GetPasswordAccountByEmail(context.Context, string) (*domain.Account, *domain.PasswordCredential, error) {
+	return nil, nil, r.err
+}
+
+// TestLogin_RepositoryErrors checks that an outage is not reported as bad
+// credentials, neither to the client nor to the audit log.
+func TestLogin_RepositoryErrors(t *testing.T) {
+	outage := errors.New("connection refused")
+	tests := []struct {
+		name             string
+		err              error
+		wantUnauthorized bool
+	}{
+		{"unknown account", domain.ErrUnauthorized, true},
+		{"database outage", outage, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			repo := brokenAccountRepo{fakeRepo: newFakeRepo(), err: tt.err}
+			_, err := NewAuthService(repo, slog.New(slog.NewJSONHandler(&logs, nil)), time.Hour, time.Hour).
+				Login(context.Background(), domain.LoginInput{Email: "user@example.com", Password: "very-strong-password"})
+
+			if !errors.Is(err, tt.err) {
+				t.Errorf("error = %v, want %v", err, tt.err)
+			}
+			if got := errors.Is(err, domain.ErrUnauthorized); got != tt.wantUnauthorized {
+				t.Errorf("reported as unauthorized = %v, want %v", got, tt.wantUnauthorized)
+			}
+			if got := strings.Contains(logs.String(), AuditReasonUnknownAccount); got != tt.wantUnauthorized {
+				t.Errorf("audited as unknown account = %v, want %v", got, tt.wantUnauthorized)
 			}
 		})
 	}

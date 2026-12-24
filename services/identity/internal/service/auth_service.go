@@ -90,6 +90,9 @@ func (s *AuthService) Login(ctx context.Context, input domain.LoginInput) (*Issu
 	now := normalizedNow(input.Now)
 	normalizedEmail := identitypostgres.NormalizeEmail(input.Email)
 	account, credential, err := s.repo.GetPasswordAccountByEmail(ctx, normalizedEmail)
+	if err != nil && !errors.Is(err, domain.ErrUnauthorized) {
+		return nil, fmt.Errorf("identity login: %w", err)
+	}
 	if err != nil {
 		runDummyPasswordHash(input.Password)
 		s.auditLogin(ctx, AuditEventLoginFailure, accountIDString(account), input, AuditReasonUnknownAccount)
