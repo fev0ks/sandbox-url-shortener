@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"sandbox_url_shortener/internal/platform/exitcode"
 	"sandbox_url_shortener/internal/platform/logger"
 	"sandbox_url_shortener/services/identity/internal/config"
 	"sandbox_url_shortener/services/identity/internal/repository/postgres"
@@ -27,7 +28,7 @@ func run() int {
 	cfg, err := config.Load(ctx)
 	if err != nil {
 		bootstrapLog.ErrorContext(ctx, "failed to load identity maintenance config", "error", err)
-		return 1
+		return exitcode.Failure
 	}
 	ctx, cancel := context.WithTimeout(ctx, cfg.MaintenanceTimeout())
 	defer cancel()
@@ -38,19 +39,19 @@ func run() int {
 			slog.String("operation", "identity_maintenance"),
 			slog.String("expected_command", "cleanup"),
 		)
-		return 2
+		return exitcode.Usage
 	}
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DBDSN)
 	if err != nil {
 		log.ErrorContext(ctx, "failed to parse identity DB_DSN", "operation", "identity_maintenance", "error", err)
-		return 1
+		return exitcode.Failure
 	}
 	poolCfg.MaxConns = cfg.DBMaxConns
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		log.ErrorContext(ctx, "failed to create identity db pool", "operation", "identity_maintenance", "error", err)
-		return 1
+		return exitcode.Failure
 	}
 	defer pool.Close()
 
@@ -64,7 +65,7 @@ func run() int {
 	)
 	if _, err := retention.Cleanup(ctx, time.Now().UTC()); err != nil {
 		log.ErrorContext(ctx, "identity maintenance cleanup failed", "operation", "identity_maintenance", "error", err)
-		return 1
+		return exitcode.Failure
 	}
-	return 0
+	return exitcode.Success
 }

@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"sandbox_url_shortener/internal/platform/exitcode"
 	"sandbox_url_shortener/services/mcp-logs/internal/app"
 )
 
@@ -24,12 +25,12 @@ func run() int {
 		// The logger is not built yet and stdout belongs to the protocol,
 		// so startup failures are reported on stderr directly.
 		fmt.Fprintf(os.Stderr, "failed to init mcp-logs: %v\n", err)
-		return 1
+		return exitcode.Failure
 	}
 
 	if err := a.Run(ctx); err != nil {
 		fmt.Fprintf(os.Stderr, "mcp-logs failed: %v\n", err)
-		return 1
+		return exitcode.Failure
 	}
-	return 0
+	return exitcode.Success
 }
