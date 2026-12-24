@@ -54,7 +54,6 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 	)
 
 	s.log.DebugContext(ctx, "creating link",
-		slog.String("operation", "link_create"),
 		slog.Bool("has_title", input.Title != nil),
 		slog.Bool("has_expires_at", input.ExpiresAt != nil),
 		slog.Int64("max_clicks", input.MaxClicks),
@@ -92,7 +91,6 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 		}
 		link.ShortCode = code
 		s.log.DebugContext(ctx, "attempting link insert",
-			slog.String("operation", "link_create"),
 			slog.Int("attempt", attempt),
 			slog.String("short_code", code),
 		)
@@ -100,11 +98,6 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 		err = s.repo.Create(ctx, link)
 		if err == nil {
 			metrics.ObserveLinkCreate("shortener", "success")
-			s.log.DebugContext(ctx, "link persisted",
-				slog.String("operation", "link_create"),
-				slog.String("link_id", link.ID.String()),
-				slog.String("short_code", link.ShortCode),
-			)
 			span.SetAttributes(
 				attribute.String("link.id", link.ID.String()),
 				attribute.String("link.short_code", link.ShortCode),
@@ -119,7 +112,6 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 		}
 
 		s.log.WarnContext(ctx, "short code collision, retrying",
-			slog.String("operation", "link_create"),
 			slog.String("error_kind", "short_code_collision"),
 			"attempt", attempt,
 			"short_code", code,
@@ -146,7 +138,6 @@ func failSpan(ctx context.Context, span trace.Span, err error, description strin
 // GetByID returns an active link by its internal ID.
 func (s *LinkService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Link, error) {
 	s.log.DebugContext(ctx, "loading link by id",
-		slog.String("operation", "link_get"),
 		slog.String("link_id", id.String()),
 	)
 	link, err := s.repo.GetByID(ctx, id)
@@ -154,7 +145,6 @@ func (s *LinkService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Link, 
 		return nil, err
 	}
 	s.log.DebugContext(ctx, "link loaded",
-		slog.String("operation", "link_get"),
 		slog.String("link_id", link.ID.String()),
 		slog.String("short_code", link.ShortCode),
 	)
@@ -164,7 +154,6 @@ func (s *LinkService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Link, 
 // ListRecent returns the most recently created non-deleted links.
 func (s *LinkService) ListRecent(ctx context.Context) ([]*domain.Link, error) {
 	s.log.DebugContext(ctx, "listing recent links",
-		slog.String("operation", "link_list_recent"),
 		slog.Int("limit", recentLinksLimit),
 	)
 	links, err := s.repo.ListRecent(ctx, recentLinksLimit)
@@ -177,7 +166,6 @@ func (s *LinkService) ListRecent(ctx context.Context) ([]*domain.Link, error) {
 // Disable marks a link as disabled and invalidates any cached redirect entry.
 func (s *LinkService) Disable(ctx context.Context, id uuid.UUID) (*domain.Link, error) {
 	s.log.DebugContext(ctx, "disabling link in service",
-		slog.String("operation", "link_disable"),
 		slog.String("link_id", id.String()),
 	)
 	shortCode, err := s.repo.Disable(ctx, id)
@@ -185,22 +173,13 @@ func (s *LinkService) Disable(ctx context.Context, id uuid.UUID) (*domain.Link, 
 		return nil, err
 	}
 	s.invalidate(ctx, shortCode, "disable")
-	link, err := s.repo.GetByID(ctx, id)
-	if err == nil {
-		s.log.DebugContext(ctx, "link disabled in service",
-			slog.String("operation", "link_disable"),
-			slog.String("link_id", link.ID.String()),
-			slog.String("short_code", link.ShortCode),
-		)
-	}
-	return link, err
+	return s.repo.GetByID(ctx, id)
 }
 
 // Enable re-enables a previously disabled link and invalidates any cached entry
 // so the next redirect re-warms the cache from PostgreSQL.
 func (s *LinkService) Enable(ctx context.Context, id uuid.UUID) (*domain.Link, error) {
 	s.log.DebugContext(ctx, "enabling link in service",
-		slog.String("operation", "link_enable"),
 		slog.String("link_id", id.String()),
 	)
 	shortCode, err := s.repo.Enable(ctx, id)
@@ -208,21 +187,12 @@ func (s *LinkService) Enable(ctx context.Context, id uuid.UUID) (*domain.Link, e
 		return nil, err
 	}
 	s.invalidate(ctx, shortCode, "enable")
-	link, err := s.repo.GetByID(ctx, id)
-	if err == nil {
-		s.log.DebugContext(ctx, "link enabled in service",
-			slog.String("operation", "link_enable"),
-			slog.String("link_id", link.ID.String()),
-			slog.String("short_code", link.ShortCode),
-		)
-	}
-	return link, err
+	return s.repo.GetByID(ctx, id)
 }
 
 // SoftDelete marks a link as deleted and invalidates any cached entry.
 func (s *LinkService) SoftDelete(ctx context.Context, id uuid.UUID) error {
 	s.log.DebugContext(ctx, "soft deleting link in service",
-		slog.String("operation", "link_delete"),
 		slog.String("link_id", id.String()),
 	)
 	shortCode, err := s.repo.SoftDelete(ctx, id)
@@ -266,7 +236,6 @@ func (s *LinkService) Resolve(ctx context.Context, shortCode string) (*domain.Li
 
 	span.SetAttributes(attribute.String("link.short_code", shortCode))
 	s.log.DebugContext(ctx, "resolving short code",
-		slog.String("operation", "redirect_resolve"),
 		slog.String("short_code", shortCode),
 	)
 
@@ -301,7 +270,6 @@ func (s *LinkService) Resolve(ctx context.Context, shortCode string) (*domain.Li
 	}
 
 	s.log.DebugContext(ctx, "short code resolved",
-		slog.String("operation", "redirect_resolve"),
 		slog.String("short_code", shortCode),
 		slog.String("link_id", link.ID.String()),
 		slog.Int64("redirect_count", link.RedirectCount),
@@ -355,7 +323,6 @@ func (s *LinkService) resolveFromCache(ctx context.Context, shortCode string, no
 	}
 
 	s.log.DebugContext(ctx, "redirect served from cache after touch",
-		slog.String("operation", "redirect_resolve"),
 		slog.String("short_code", shortCode),
 	)
 

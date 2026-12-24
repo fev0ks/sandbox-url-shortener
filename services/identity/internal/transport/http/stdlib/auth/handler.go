@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sandbox_url_shortener/internal/platform/httppolicy"
+	"sandbox_url_shortener/internal/platform/middleware"
 	"sandbox_url_shortener/internal/platform/requestmeta"
 	"sandbox_url_shortener/services/identity/internal/domain"
 	"sandbox_url_shortener/services/identity/internal/service"
@@ -58,9 +59,16 @@ const (
 	authErrorOAuthProviderError = "oauth_provider_error"
 )
 
+// Operations name the routes in logs. Google and Apple share a name.
 const (
-	operationAuthCSRF = "auth_csrf"
-	operationAuthHTTP = "auth_http"
+	operationCSRF            = "auth_csrf"
+	operationSignup          = "auth_signup"
+	operationLogin           = "auth_login"
+	operationSessionGet      = "auth_session_get"
+	operationSessionValidate = "auth_session_validate"
+	operationLogout          = "auth_logout"
+	operationOAuthStart      = "auth_oauth_start"
+	operationOAuthCallback   = "auth_oauth_callback"
 )
 
 // AuthService is the business contract consumed by the auth transport.
@@ -111,23 +119,23 @@ func NewHandler(
 
 // Register wires auth routes onto the mux.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc(routeCSRF, h.CSRF)
-	mux.HandleFunc(routeSignup, h.Signup)
-	mux.HandleFunc(routeLogin, h.Login)
-	mux.HandleFunc(routeSession, h.CurrentSession)
-	mux.HandleFunc(routeValidate, h.CurrentSession)
-	mux.HandleFunc(routeLogout, h.Logout)
-	mux.HandleFunc(routeGoogleStart, h.GoogleStart)
-	mux.HandleFunc(routeGoogleCallback, h.GoogleCallback)
-	mux.HandleFunc(routeAppleStart, h.AppleStart)
-	mux.HandleFunc(routeAppleCallback, h.AppleCallback)
+	mux.HandleFunc(routeCSRF, middleware.Operation(operationCSRF, h.CSRF))
+	mux.HandleFunc(routeSignup, middleware.Operation(operationSignup, h.Signup))
+	mux.HandleFunc(routeLogin, middleware.Operation(operationLogin, h.Login))
+	mux.HandleFunc(routeSession, middleware.Operation(operationSessionGet, h.CurrentSession))
+	mux.HandleFunc(routeValidate, middleware.Operation(operationSessionValidate, h.CurrentSession))
+	mux.HandleFunc(routeLogout, middleware.Operation(operationLogout, h.Logout))
+	mux.HandleFunc(routeGoogleStart, middleware.Operation(operationOAuthStart, h.GoogleStart))
+	mux.HandleFunc(routeGoogleCallback, middleware.Operation(operationOAuthCallback, h.GoogleCallback))
+	mux.HandleFunc(routeAppleStart, middleware.Operation(operationOAuthStart, h.AppleStart))
+	mux.HandleFunc(routeAppleCallback, middleware.Operation(operationOAuthCallback, h.AppleCallback))
 }
 
 // CSRF issues a non-HttpOnly double-submit token companion cookie.
 func (h *Handler) CSRF(w http.ResponseWriter, r *http.Request) {
 	token, err := service.NewCSRFToken()
 	if err != nil {
-		h.log.ErrorContext(r.Context(), "csrf token failed", "operation", operationAuthCSRF, "error", err)
+		h.log.ErrorContext(r.Context(), "csrf token failed", "error", err)
 		respond.Error(r.Context(), w, http.StatusInternalServerError, authErrorInternal, "failed to issue csrf token")
 		return
 	}
@@ -321,7 +329,6 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 func (h *Handler) logFailure(r *http.Request, err error) apierror.Response {
 	resp := apierror.From(r.Context(), err)
 	h.log.LogAttrs(r.Context(), resp.Level, "identity request failed",
-		slog.String("operation", operationAuthHTTP),
 		slog.String("error_kind", resp.Code),
 		slog.Any("error", err),
 	)

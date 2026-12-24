@@ -1,15 +1,15 @@
 package redirect
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"sandbox_url_shortener/internal/platform/logger"
 	"sandbox_url_shortener/services/shortener/internal/domain"
 )
 
@@ -43,7 +43,8 @@ func TestRedirect(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mux := http.NewServeMux()
-			NewHandler(stubResolver{link: tt.link, err: tt.err}, slog.New(slog.NewTextHandler(io.Discard, nil))).Register(mux)
+			var logs bytes.Buffer
+			NewHandler(stubResolver{link: tt.link, err: tt.err}, logger.NewWithWriter(&logs, "DEBUG", "shortener", "test")).Register(mux)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			if tt.cancel {
@@ -54,6 +55,9 @@ func TestRedirect(t *testing.T) {
 
 			if rec.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			if got := strings.Count(logs.String(), `"operation":"redirect_resolve"`); got != 1 {
+				t.Errorf("got %d redirect_resolve records, want 1: %s", got, logs.String())
 			}
 			if tt.link != nil {
 				if got := rec.Header().Get("Location"); got != tt.link.OriginalURL {

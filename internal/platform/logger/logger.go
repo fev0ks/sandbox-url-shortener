@@ -2,8 +2,8 @@
 //
 // The logger is wrapped in a context-aware slog.Handler (ctxHandler) that
 // automatically enriches every record with request-scoped metadata
-// (request_id, correlation_id, trace_id) pulled from the context passed to
-// slog.*Context calls. Call sites do not need to manually attach those fields.
+// (request_id, correlation_id, trace_id, operation) pulled from the context passed
+// to slog.*Context calls. Call sites do not need to manually attach those fields.
 //
 // Usage:
 //
@@ -12,6 +12,9 @@
 //
 // As long as the request middleware has populated requestmeta in ctx,
 // request_id / correlation_id / trace_id appear in the JSON automatically.
+//
+// operation works the same way, except that a record or a logger built with With
+// may set its own: a step inside a request, such as a cache write, keeps its name.
 package logger
 
 import (
@@ -19,9 +22,13 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 
 	"sandbox_url_shortener/internal/platform/requestmeta"
 )
+
+// keyOperation is the log field with the stable name of the performed action.
+const keyOperation = "operation"
 
 // New creates a slog.Logger with JSON output to stdout, base attributes, and the
 // given level. The returned logger automatically enriches records from context.
@@ -60,6 +67,7 @@ func NewWithWriter(w io.Writer, level, service, env string) *slog.Logger {
 // the underlying handler accepts the record's level, so filtered logs pay no cost.
 type ctxHandler struct {
 	slog.Handler
+	hasOperation bool // operation is already set by With
 }
 
 func (h *ctxHandler) Enabled(ctx context.Context, level slog.Level) bool {
@@ -70,13 +78,28 @@ func (h *ctxHandler) Handle(ctx context.Context, r slog.Record) error {
 	if attrs := requestmeta.AttrsFromContext(ctx); len(attrs) > 0 {
 		r.AddAttrs(attrs...)
 	}
+	if name := requestmeta.Operation(ctx); name != "" && !h.hasOperation && !recordHasOperation(r) {
+		r.AddAttrs(slog.String(keyOperation, name))
+	}
 	return h.Handler.Handle(ctx, r)
 }
 
+func recordHasOperation(r slog.Record) bool {
+	found := false
+	r.Attrs(func(attr slog.Attr) bool {
+		found = attr.Key == keyOperation
+		return !found
+	})
+	return found
+}
+
 func (h *ctxHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return &ctxHandler{Handler: h.Handler.WithAttrs(attrs)}
+	hasOperation := h.hasOperation || slices.ContainsFunc(attrs, func(attr slog.Attr) bool {
+		return attr.Key == keyOperation
+	})
+	return &ctxHandler{Handler: h.Handler.WithAttrs(attrs), hasOperation: hasOperation}
 }
 
 func (h *ctxHandler) WithGroup(name string) slog.Handler {
-	return &ctxHandler{Handler: h.Handler.WithGroup(name)}
+	return &ctxHandler{Handler: h.Handler.WithGroup(name), hasOperation: h.hasOperation}
 }

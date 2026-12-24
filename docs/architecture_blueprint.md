@@ -616,7 +616,7 @@ Core rules:
 
 `logger.New` does **not** return a plain `slog.JSONHandler`. It wraps the JSON handler
 in a small `ctxHandler` that implements `slog.Handler` and reads request-scoped
-attributes (`request_id`, `correlation_id`, `trace_id`) from `ctx` inside `Handle`:
+attributes (`request_id`, `correlation_id`, `trace_id`, `operation`) from `ctx` inside `Handle`:
 
 ```go
 type ctxHandler struct{ slog.Handler }
@@ -625,6 +625,7 @@ func (h *ctxHandler) Handle(ctx context.Context, r slog.Record) error {
     if attrs := requestmeta.AttrsFromContext(ctx); len(attrs) > 0 {
         r.AddAttrs(attrs...)
     }
+    // operation is added here too, unless the record or With already sets one
     return h.Handler.Handle(ctx, r)
 }
 
@@ -646,6 +647,22 @@ Why this matters:
 - Adding new request fields (e.g. OTel `trace_id`, `tenant_id`, `user_id`) is a
   **one-line change in `requestmeta.AttrsFromContext`** — no edits at any call site.
 - No `zap.AddCallerSkip` games, no per-method wrapper functions, no global singleton.
+
+#### `operation`: name it once, at the route
+
+`middleware.Operation` puts the name into the request context, and the logger adds it to every
+record of the request, in the handler and in the service:
+
+```go
+mux.HandleFunc("DELETE /api/v1/links/{id}", middleware.Operation("link_delete", h.Delete))
+```
+
+- Every route under `transport/http` must be wrapped; `TestRoutesNameTheirOperation` fails otherwise.
+- Do not repeat `operation` in handlers or service methods of such a route.
+- A step with its own name, such as `cache_invalidate` or `publish_link_visited`, still sets
+  `operation` on its record; that value replaces the one from the context.
+- Code that runs outside a request, such as a consumer, sets `operation` on the record.
+- This needs the logger from `logger.New`; a plain `slog` handler does not read the context.
 
 #### `WithContext` / `FromContext`
 

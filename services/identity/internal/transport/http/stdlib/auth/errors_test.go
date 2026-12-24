@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"sandbox_url_shortener/internal/platform/logger"
 	"sandbox_url_shortener/services/identity/internal/domain"
 	"sandbox_url_shortener/services/identity/internal/service"
 )
@@ -48,7 +48,7 @@ func (s failingOAuth) Complete(context.Context, string, string, string, string, 
 }
 
 func newFailingMux(err error, logs *bytes.Buffer) *http.ServeMux {
-	log := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	log := logger.NewWithWriter(logs, "DEBUG", "identity", "test")
 	mux := http.NewServeMux()
 	NewHandler(failingAuth{err}, failingOAuth{err}, log, testCallbackURL, false, "", time.Hour).Register(mux)
 	return mux
@@ -105,18 +105,19 @@ func TestHandler_ServiceErrors(t *testing.T) {
 		{"state expired", domain.ErrOAuthStateExpired, http.StatusBadRequest, "oauth_state_expired", oauthFailed, "INFO"},
 		{"unexpected", errors.New("dial tcp 10.0.0.1:5432: refused"), http.StatusInternalServerError, "internal_error", "identity request failed", "ERROR"},
 	}
-	requests := map[string]func() *http.Request{
-		"signup":  func() *http.Request { return newPost("/api/v1/auth/signup") },
-		"login":   func() *http.Request { return newPost("/api/v1/auth/login") },
-		"logout":  func() *http.Request { return newPost("/api/v1/auth/logout") },
-		"session": func() *http.Request { return httptest.NewRequest(http.MethodGet, "/api/v1/auth/session", nil) },
-		"oauth start": func() *http.Request {
+	requests := map[string]func() *http.Request{ // by operation
+		"auth_signup":           func() *http.Request { return newPost("/api/v1/auth/signup") },
+		"auth_login":            func() *http.Request { return newPost("/api/v1/auth/login") },
+		"auth_logout":           func() *http.Request { return newPost("/api/v1/auth/logout") },
+		"auth_session_validate": func() *http.Request { return newPost("/api/v1/auth/validate") },
+		"auth_session_get":      func() *http.Request { return httptest.NewRequest(http.MethodGet, "/api/v1/auth/session", nil) },
+		"auth_oauth_start": func() *http.Request {
 			return httptest.NewRequest(http.MethodGet, "/api/v1/auth/oauth/google/start", nil)
 		},
 	}
 	for _, tt := range tests {
-		for endpoint, newRequest := range requests {
-			t.Run(tt.name+"/"+endpoint, func(t *testing.T) {
+		for operation, newRequest := range requests {
+			t.Run(tt.name+"/"+operation, func(t *testing.T) {
 				var logs bytes.Buffer
 				err := fmt.Errorf("repo at 10.0.0.1: %w", tt.err)
 				rec := httptest.NewRecorder()
@@ -136,8 +137,8 @@ func TestHandler_ServiceErrors(t *testing.T) {
 				if len(failures) != 1 {
 					t.Fatalf("LOG: got %d failure records, want 1", len(failures))
 				}
-				if got := failures[0]; got["level"] != tt.wantLevel || got["error_kind"] != tt.wantCode || got["error"] != err.Error() {
-					t.Errorf("LOG: got %v, want level %s, error_kind %s, error %q", got, tt.wantLevel, tt.wantCode, err)
+				if got := failures[0]; got["operation"] != operation || got["level"] != tt.wantLevel || got["error_kind"] != tt.wantCode || got["error"] != err.Error() {
+					t.Errorf("LOG: got %v, want operation %s, level %s, error_kind %s, error %q", got, operation, tt.wantLevel, tt.wantCode, err)
 				}
 			})
 		}
@@ -177,8 +178,9 @@ func TestOAuthCallback_Errors(t *testing.T) {
 			if got := location.Query().Get("error"); got != tt.wantCode {
 				t.Errorf("error = %q, want %q", got, tt.wantCode)
 			}
-			if failures := failureLogs(t, &logs); len(failures) != 1 || failures[0]["error_kind"] != tt.wantCode {
-				t.Errorf("LOG: got %v, want one record with error_kind %s", failures, tt.wantCode)
+			if failures := failureLogs(t, &logs); len(failures) != 1 || failures[0]["error_kind"] != tt.wantCode ||
+				failures[0]["operation"] != "auth_oauth_callback" {
+				t.Errorf("LOG: got %v, want one auth_oauth_callback record with error_kind %s", failures, tt.wantCode)
 			}
 		})
 	}

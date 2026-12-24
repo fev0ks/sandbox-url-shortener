@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"sandbox_url_shortener/internal/platform/middleware"
 	"sandbox_url_shortener/services/analytics/internal/domain"
 	"sandbox_url_shortener/services/analytics/internal/transport/http/stdlib/respond"
 )
@@ -25,7 +26,7 @@ func NewHandler(svc Service, log *slog.Logger) *Handler {
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/links/{id}/stats", h.GetByLinkID)
+	mux.HandleFunc("GET /api/v1/links/{id}/stats", middleware.Operation("link_stats_get", h.GetByLinkID))
 }
 
 func (h *Handler) GetByLinkID(w http.ResponseWriter, r *http.Request) {

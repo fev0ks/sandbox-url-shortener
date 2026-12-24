@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"sandbox_url_shortener/internal/platform/httppolicy"
+	"sandbox_url_shortener/internal/platform/middleware"
 	"sandbox_url_shortener/internal/platform/requestmeta"
 	"sandbox_url_shortener/services/shortener/internal/domain"
 	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/apierror"
@@ -64,12 +65,12 @@ func NewHandler(
 
 // Register wires the link routes onto the given mux.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/links", h.Create)
-	mux.HandleFunc("GET /api/v1/links", h.ListRecent)
-	mux.HandleFunc("GET /api/v1/links/{id}", h.GetByID)
-	mux.HandleFunc("POST /api/v1/links/{id}/disable", h.Disable)
-	mux.HandleFunc("POST /api/v1/links/{id}/enable", h.Enable)
-	mux.HandleFunc("DELETE /api/v1/links/{id}", h.Delete)
+	mux.HandleFunc("POST /api/v1/links", middleware.Operation("link_create", h.Create))
+	mux.HandleFunc("GET /api/v1/links", middleware.Operation("link_list_recent", h.ListRecent))
+	mux.HandleFunc("GET /api/v1/links/{id}", middleware.Operation("link_get", h.GetByID))
+	mux.HandleFunc("POST /api/v1/links/{id}/disable", middleware.Operation("link_disable", h.Disable))
+	mux.HandleFunc("POST /api/v1/links/{id}/enable", middleware.Operation("link_enable", h.Enable))
+	mux.HandleFunc("DELETE /api/v1/links/{id}", middleware.Operation("link_delete", h.Delete))
 }
 
 // Create handles POST /api/v1/links. Idempotency-Key replay/conflict runs
@@ -88,7 +89,6 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) createWithIdempotency(w http.ResponseWriter, r *http.Request, key string, fresh http.Handler) {
 	if len(key) > maxIdempotencyKeyLen {
 		h.log.DebugContext(r.Context(), "idempotency key rejected",
-			slog.String("operation", "link_create"),
 			slog.String("error_kind", "invalid_idempotency_key"),
 		)
 		respond.Error(r.Context(), w, http.StatusBadRequest, "invalid_idempotency_key",
@@ -99,7 +99,6 @@ func (h *Handler) createWithIdempotency(w http.ResponseWriter, r *http.Request, 
 	body, err := readAllAndRestore(r)
 	if err != nil {
 		h.log.WarnContext(r.Context(), "failed to read body for idempotency",
-			slog.String("operation", "link_create"),
 			slog.String("error_kind", "invalid_body"),
 			"error", err,
 		)
@@ -113,14 +112,12 @@ func (h *Handler) createWithIdempotency(w http.ResponseWriter, r *http.Request, 
 	switch {
 	case err != nil:
 		h.log.WarnContext(r.Context(), "idempotency get failed; processing as fresh",
-			slog.String("operation", "link_create"),
 			slog.String("error_kind", "idempotency_get_failed"),
 			"error", err,
 			"idempotency_key", key,
 		)
 	case rec != nil && rec.BodyHash == bodyHash:
 		h.log.InfoContext(r.Context(), "idempotency replay",
-			slog.String("operation", "link_create"),
 			"idempotency_key", key,
 		)
 		w.Header().Set("Content-Type", "application/json")
@@ -131,7 +128,6 @@ func (h *Handler) createWithIdempotency(w http.ResponseWriter, r *http.Request, 
 		return
 	case rec != nil && rec.BodyHash != bodyHash:
 		h.log.InfoContext(r.Context(), "idempotency conflict",
-			slog.String("operation", "link_create"),
 			slog.String("error_kind", "idempotency_conflict"),
 			"idempotency_key", key,
 		)
@@ -153,7 +149,6 @@ func (h *Handler) createWithIdempotency(w http.ResponseWriter, r *http.Request, 
 		}
 		if err := h.idempotency.Set(r.Context(), storeKey, store, idempotencyTTL); err != nil {
 			h.log.WarnContext(r.Context(), "idempotency set failed",
-				slog.String("operation", "link_create"),
 				slog.String("error_kind", "idempotency_set_failed"),
 				"error", err,
 				"idempotency_key", key,
@@ -173,14 +168,12 @@ func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err != nil:
 			h.log.WarnContext(r.Context(), "rate limit backend error; failing open",
-				slog.String("operation", "link_create"),
 				slog.String("error_kind", "rate_limit_backend_failed"),
 				"error", err,
 				"rate_limit_key", key,
 			)
 		case !decision.Allowed:
 			h.log.InfoContext(r.Context(), "rate limit exceeded",
-				slog.String("operation", "link_create"),
 				slog.String("error_kind", "rate_limited"),
 				"rate_limit_key", key,
 				"retry_after", decision.RetryAfter,
@@ -193,7 +186,6 @@ func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 	var req CreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.log.DebugContext(r.Context(), "create link request rejected: invalid json",
-			slog.String("operation", "link_create"),
 			slog.String("error_kind", "invalid_json"),
 		)
 		respond.Error(r.Context(), w, http.StatusBadRequest, "invalid_json", "malformed JSON body")
@@ -209,21 +201,13 @@ func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 		input.MaxClicks = *req.MaxClicks
 	}
 
-	h.log.DebugContext(r.Context(), "create link request accepted",
-		slog.String("operation", "link_create"),
-		slog.Bool("has_title", req.Title != nil),
-		slog.Bool("has_expires_at", req.ExpiresAt != nil),
-		slog.Int64("max_clicks", input.MaxClicks),
-	)
-
 	link, err := h.svc.Create(r.Context(), input)
 	if err != nil {
-		h.fail(w, r, "link_create", err)
+		h.fail(w, r, err)
 		return
 	}
 
 	h.log.InfoContext(r.Context(), "link created",
-		slog.String("operation", "link_create"),
 		slog.String("link_id", link.ID.String()),
 		slog.String("short_code", link.ShortCode),
 		slog.Int64("max_clicks", link.MaxClicks),
@@ -234,35 +218,25 @@ func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 
 // GetByID handles GET /api/v1/links/{id}.
 func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.parseID(w, r, "link_get")
+	id, ok := h.parseID(w, r)
 	if !ok {
 		return
 	}
 
-	h.log.DebugContext(r.Context(), "fetching link by id",
-		slog.String("operation", "link_get"),
-		slog.String("link_id", id.String()),
-	)
 	link, err := h.svc.GetByID(r.Context(), id)
 	if err != nil {
-		h.fail(w, r, "link_get", err, slog.String("link_id", id.String()))
+		h.fail(w, r, err, slog.String("link_id", id.String()))
 		return
 	}
 
-	h.log.DebugContext(r.Context(), "link fetched",
-		slog.String("operation", "link_get"),
-		slog.String("link_id", link.ID.String()),
-		slog.String("short_code", link.ShortCode),
-	)
 	respond.JSON(w, http.StatusOK, toResponse(link, h.baseURL))
 }
 
 // ListRecent handles GET /api/v1/links.
 func (h *Handler) ListRecent(w http.ResponseWriter, r *http.Request) {
-	h.log.DebugContext(r.Context(), "listing recent links", slog.String("operation", "link_list_recent"))
 	links, err := h.svc.ListRecent(r.Context())
 	if err != nil {
-		h.fail(w, r, "link_list_recent", err)
+		h.fail(w, r, err)
 		return
 	}
 
@@ -290,24 +264,18 @@ func (h *Handler) changeState(
 	action string,
 	changeFn func(context.Context, uuid.UUID) (*domain.Link, error),
 ) {
-	operation := "link_" + action
-	id, ok := h.parseID(w, r, operation)
+	id, ok := h.parseID(w, r)
 	if !ok {
 		return
 	}
 
-	h.log.DebugContext(r.Context(), action+" link",
-		slog.String("operation", operation),
-		slog.String("link_id", id.String()),
-	)
 	link, err := changeFn(r.Context(), id)
 	if err != nil {
-		h.fail(w, r, operation, err, slog.String("link_id", id.String()))
+		h.fail(w, r, err, slog.String("link_id", id.String()))
 		return
 	}
 
 	h.log.InfoContext(r.Context(), "link "+action+"d",
-		slog.String("operation", operation),
 		slog.String("link_id", link.ID.String()),
 		slog.String("short_code", link.ShortCode),
 	)
@@ -316,22 +284,17 @@ func (h *Handler) changeState(
 
 // Delete handles DELETE /api/v1/links/{id}.
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.parseID(w, r, "link_delete")
+	id, ok := h.parseID(w, r)
 	if !ok {
 		return
 	}
 
-	h.log.DebugContext(r.Context(), "deleting link",
-		slog.String("operation", "link_delete"),
-		slog.String("link_id", id.String()),
-	)
 	if err := h.svc.SoftDelete(r.Context(), id); err != nil {
-		h.fail(w, r, "link_delete", err, slog.String("link_id", id.String()))
+		h.fail(w, r, err, slog.String("link_id", id.String()))
 		return
 	}
 
 	h.log.InfoContext(r.Context(), "link deleted",
-		slog.String("operation", "link_delete"),
 		slog.String("link_id", id.String()),
 	)
 	w.WriteHeader(http.StatusNoContent)
@@ -339,12 +302,11 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 
 // parseID extracts the {id} path parameter. It writes the error response and
 // returns false if the parameter is not a UUID.
-func (h *Handler) parseID(w http.ResponseWriter, r *http.Request, operation string) (uuid.UUID, bool) {
+func (h *Handler) parseID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	idStr := r.PathValue("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		h.log.DebugContext(r.Context(), "request rejected: invalid uuid",
-			slog.String("operation", operation),
 			slog.String("error_kind", "invalid_id"),
 			slog.String("id", idStr),
 		)
@@ -356,10 +318,9 @@ func (h *Handler) parseID(w http.ResponseWriter, r *http.Request, operation stri
 
 // fail reports a service error to the client and logs it. It is the only place
 // that logs service errors, so each failure appears in the log once.
-func (h *Handler) fail(w http.ResponseWriter, r *http.Request, operation string, err error, attrs ...slog.Attr) {
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error, attrs ...slog.Attr) {
 	resp := apierror.From(r.Context(), err)
 	h.log.LogAttrs(r.Context(), resp.Level, "link request failed", append(attrs,
-		slog.String("operation", operation),
 		slog.String("error_kind", resp.Code),
 		slog.Any("error", err),
 	)...)

@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"sandbox_url_shortener/internal/platform/logger"
 	"sandbox_url_shortener/services/analytics/internal/domain"
 )
 
@@ -76,6 +78,30 @@ func TestHandler_GetByLinkID_ServiceError(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+}
+
+func TestHandler_GetByLinkID_LogsOperation(t *testing.T) {
+	for _, id := range []string{"not-a-uuid", uuid.NewString()} {
+		t.Run(id, func(t *testing.T) {
+			var logs bytes.Buffer
+			mux := http.NewServeMux()
+			NewHandler(&stubStatsService{
+				getByLinkIDFn: func(context.Context, uuid.UUID) (*domain.LinkStats, error) {
+					return nil, errors.New("boom")
+				},
+			}, logger.NewWithWriter(&logs, "DEBUG", "analytics", "test")).Register(mux)
+
+			mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/links/"+id+"/stats", nil))
+
+			var entry map[string]any
+			if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
+				t.Fatalf("want one log record: %v\nlog: %s", err, logs.String())
+			}
+			if entry["operation"] != "link_stats_get" {
+				t.Errorf("operation = %v, want link_stats_get", entry["operation"])
+			}
+		})
 	}
 }
 

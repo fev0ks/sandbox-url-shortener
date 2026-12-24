@@ -681,6 +681,19 @@ Current events include:
 
 Operational session issuance logs use `operation=auth_session_issue`.
 
+Failed requests are logged with the operation of their route:
+
+| Operation | Route |
+|-----------|-------|
+| `auth_csrf` | `GET /api/v1/auth/csrf` |
+| `auth_signup` | `POST /api/v1/auth/signup` |
+| `auth_login` | `POST /api/v1/auth/login` |
+| `auth_session_get` | `GET /api/v1/auth/session` |
+| `auth_session_validate` | `POST /api/v1/auth/validate` |
+| `auth_logout` | `POST /api/v1/auth/logout` |
+| `auth_oauth_start` | `GET /api/v1/auth/oauth/{google,apple}/start` |
+| `auth_oauth_callback` | Google `GET` and Apple `POST` `/api/v1/auth/oauth/{provider}/callback` |
+
 ## Web Integration
 
 `services/web` calls identity directly until E15 moves auth behind the gateway.

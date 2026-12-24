@@ -9,6 +9,7 @@ import (
 
 	"sandbox_url_shortener/internal/platform/httppolicy"
 	"sandbox_url_shortener/internal/platform/metrics"
+	"sandbox_url_shortener/internal/platform/middleware"
 	"sandbox_url_shortener/internal/platform/requestmeta"
 	"sandbox_url_shortener/services/shortener/internal/domain"
 	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/apierror"
@@ -36,16 +37,12 @@ func NewHandler(svc Resolver, log *slog.Logger) *Handler {
 // registration order, so this catch-all does NOT shadow more specific
 // routes registered elsewhere.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /{shortCode}", h.Redirect)
+	mux.HandleFunc("GET /{shortCode}", middleware.Operation("redirect_resolve", h.Redirect))
 }
 
 // Redirect handles GET /{shortCode} — resolves the code and 302s to the original URL.
 func (h *Handler) Redirect(w http.ResponseWriter, r *http.Request) {
 	shortCode := r.PathValue("shortCode")
-	h.log.DebugContext(r.Context(), "redirect requested",
-		slog.String("operation", "redirect_resolve"),
-		slog.String("short_code", shortCode),
-	)
 
 	link, err := h.svc.ResolveAndTrackVisit(r.Context(), shortCode, domain.VisitMetadata{
 		RequestID:  requestmeta.RequestID(r.Context()),
@@ -58,7 +55,6 @@ func (h *Handler) Redirect(w http.ResponseWriter, r *http.Request) {
 		resp := apierror.From(r.Context(), err)
 		metrics.ObserveRedirectResolve("shortener", resolveResult(resp.Status))
 		h.log.LogAttrs(r.Context(), resp.Level, "redirect failed",
-			slog.String("operation", "redirect_resolve"),
 			slog.String("error_kind", resp.Code),
 			slog.String("short_code", shortCode),
 			slog.Any("error", err),
@@ -70,7 +66,6 @@ func (h *Handler) Redirect(w http.ResponseWriter, r *http.Request) {
 
 	metrics.ObserveRedirectResolve("shortener", "success")
 	h.log.DebugContext(r.Context(), "redirect resolved",
-		slog.String("operation", "redirect_resolve"),
 		slog.String("short_code", shortCode),
 		slog.String("link_id", link.ID.String()),
 	)

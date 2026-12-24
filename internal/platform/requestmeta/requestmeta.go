@@ -10,6 +10,7 @@ type (
 	requestIDKey     struct{}
 	correlationIDKey struct{}
 	traceIDKey       struct{}
+	operationKey     struct{}
 )
 
 // WithRequestID stores request_id in context.
@@ -57,6 +58,23 @@ func TraceID(ctx context.Context) string {
 	}
 	if id, ok := ctx.Value(traceIDKey{}).(string); ok {
 		return id
+	}
+	return ""
+}
+
+// WithOperation stores the name of the operation the request performs.
+func WithOperation(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, operationKey{}, name)
+}
+
+// Operation extracts the operation name from context. AttrsFromContext leaves it
+// out because, unlike the IDs, a log record may name its own operation.
+func Operation(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	if name, ok := ctx.Value(operationKey{}).(string); ok {
+		return name
 	}
 	return ""
 }

@@ -222,9 +222,9 @@ Internal observability should still distinguish these cases through logs and met
 
 ## Logging Field Conventions
 
-Keep the searchable field set stable across `shortener` and `analytics`:
+Keep the searchable field set stable across services:
 
-- `operation`: stable machine-searchable action name such as `http_request`, `link_create`, `redirect_resolve`, `publish_link_visited`, `consumer_fetch`, `clickhouse_write`
+- `operation`: stable machine-searchable action name such as `http_request`, `link_create`, `link_stats_get`, `auth_login`, `redirect_resolve`, `publish_link_visited`, `consumer_fetch`, `clickhouse_write`
 - `error_kind`: stable category for degraded or failing paths such as `not_found`, `rate_limited`, `publish_failed`, `invalid_payload`
 - identity fields keep the same names everywhere: `request_id`, `correlation_id`, `link_id`, `short_code`, `event_id`
 - transport fields keep the same names everywhere: `method`, `path`, `status_code`, `latency_ms`, `client_ip`

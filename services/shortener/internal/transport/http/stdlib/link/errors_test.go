@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"sandbox_url_shortener/internal/platform/logger"
 	"sandbox_url_shortener/services/shortener/internal/domain"
 )
 
@@ -87,7 +87,7 @@ func TestHandler_ServiceErrors(t *testing.T) {
 		for _, ep := range linkEndpoints() {
 			t.Run(tt.name+"/"+ep.operation, func(t *testing.T) {
 				var logs bytes.Buffer
-				log := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+				log := logger.NewWithWriter(&logs, "DEBUG", "shortener", "test")
 				mux := http.NewServeMux()
 				NewHandler(failingService{err: tt.err}, log, "http://x", nil, nil).Register(mux)
 
