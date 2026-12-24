@@ -29,6 +29,17 @@ and sends notifications to an external channel such as a Telegram bot.
 - start with a small set of high-signal alerts to avoid noisy paging
 - include runbook references or remediation hints where practical
 
+## Relationship To Agent Remediation
+
+[E22 - Supervised Agent Incident Remediation](E22-supervised-agent-incident-remediation.md) plans
+the separate incident coordinator. E20 retains alert evaluation, severity, routing and baseline
+notification delivery; E22 owns incident admission, investigation/fix orchestration and human
+approvals. E22 can develop against synthetic events, then validate one real E20 alert route.
+
+If both tracks share a Telegram bot, E22 owns its sole inbound update consumer. E20 may retain
+outbound alert delivery with shared explicit transport configuration; do not run competing
+pollers. Alert resolution or delivery alone never authorizes a fix or push.
+
 ## Task Links
 
 - `E20-001-define-mvp-alert-rules-and-severity-model.md`

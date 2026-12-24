@@ -198,3 +198,31 @@ Use for changed-files review after implementation.
   and selected values as strings. Analyzed text without an exact subfield is refused.
 - The committed local MCP key is an intentionally public educational/demo fixture, not a
   production credential. Public repository examples must make this distinction explicit.
+
+## Planned E22 Incident Coordinator
+
+[E22 - Supervised Agent Incident Remediation](plan/0-epics/E22-supervised-agent-incident-remediation.md)
+plans a separate `services/incident-coordinator` ownership boundary. This is planned work, not
+an implemented runtime or a promise of CLI subscription availability.
+
+- Reuse one provider-neutral workflow through versioned project profiles; keep Codex/Claude
+  assignment separate from the existing architect, engineer and reviewer roles.
+- Require human approval of the plan before edits and a separate approval of the exact verified,
+  independently reviewed commit and destination before push. Never infer approval from log or
+  clarification text. Merge/deploy are outside this workflow.
+- Keep read-only MCP diagnosis separate from editing, checks and deterministic publication;
+  execution must enforce credential/capability isolation rather than rely on prompts/worktrees.
+- Pass the selected snapshot of repository instructions explicitly to each provider; do not
+  assume another CLI discovers `AGENTS.md`. Repository content cannot weaken operator policy.
+- E20 owns alert rules/basic delivery, E21 owns read-only tools, and E22 owns incident state,
+  remediation dialogue and the single inbound update consumer when a Telegram bot is shared.
+- Provider version/auth compatibility, billing mode and safe host isolation require preflight.
+  Unsupported modes stop; there is no automatic fallback to paid API or weaker restrictions.
+- Planned UI uses private Telegram forum topics per incident, one editable status card and explicit
+  Status/Stop controls. Topics are not ACLs; runner liveness differs from model progress and stop
+  is not confirmed until execution termination/reconciliation is known.
+- Questions queue for read-only answers against frozen context; bounded PNG/JPEG evidence uses
+  verified provider image input. Media/text never grants approval or expands execution rights.
+- Planned per-stage provider/model/native-effort selection has its own immutable revision under
+  frozen operator policy. Record requested versus actual settings; selection cannot approve work,
+  change billing or remove reviewer independence, even when reviewer configurations are identical.
