@@ -72,10 +72,10 @@ func verifyPassword(password string, credential *domain.PasswordCredential) (boo
 
 func validatePasswordPolicy(password string) error {
 	if len(password) < PasswordMinLength {
-		return fmt.Errorf("%w: password must be at least %d characters", domain.ErrInvalidInput, PasswordMinLength)
+		return domain.NewInvalidInput(fmt.Sprintf("password must be at least %d characters", PasswordMinLength))
 	}
 	if len([]byte(password)) > PasswordMaxBytes {
-		return fmt.Errorf("%w: password must be at most %d bytes", domain.ErrInvalidInput, PasswordMaxBytes)
+		return domain.NewInvalidInput(fmt.Sprintf("password must be at most %d bytes", PasswordMaxBytes))
 	}
 	return nil
 }

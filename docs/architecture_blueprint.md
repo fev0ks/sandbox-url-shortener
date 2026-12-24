@@ -542,8 +542,10 @@ Rules:
 - **Add a `Kind` only for a new kind of response**, never per entity.
 - **`Kind` knows nothing about HTTP.** A sentinel handled inside the service, such as a retryable
   collision, stays a plain `errors.New`.
+- **To tell causes apart only in the log, wrap one domain error in another**, as
+  `ErrSessionExpired` in `identity` wraps `ErrUnauthorized`.
 
-`identity` still uses plain sentinels with a `switch` in its handler.
+Each service declares its own `Kind` values and mapping; they are not shared between services.
 
 ---
 

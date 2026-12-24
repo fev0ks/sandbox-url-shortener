@@ -40,7 +40,7 @@ func (s *AuthService) Signup(ctx context.Context, input domain.SignupInput, curr
 	email := strings.TrimSpace(input.Email)
 	normalizedEmail := identitypostgres.NormalizeEmail(email)
 	if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
-		return nil, fmt.Errorf("%w: email is invalid", domain.ErrInvalidInput)
+		return nil, domain.NewInvalidInput("email is invalid")
 	}
 	if err := validatePasswordPolicy(input.Password); err != nil {
 		return nil, err

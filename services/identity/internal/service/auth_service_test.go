@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,6 +89,32 @@ func TestAuthServiceRejectsBadPasswordAndExpiredSession(t *testing.T) {
 	}
 	if _, err := svc.CurrentSession(ctx, login.Token, now.Add(31*24*time.Hour)); !errors.Is(err, domain.ErrSessionExpired) {
 		t.Fatalf("expired session err = %v", err)
+	}
+}
+
+func TestSignup_RejectsInvalidInput(t *testing.T) {
+	tests := []struct {
+		name, email, password, want string
+	}{
+		{"empty email", " ", "very-strong-password", "email is invalid"},
+		{"not an email", "user", "very-strong-password", "email is invalid"},
+		{"short password", "user@example.com", "short", "password must be at least 12 characters"},
+		{"long password", "user@example.com", strings.Repeat("a", 73), "password must be at most 72 bytes"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newFakeRepo()
+			_, err := NewAuthService(repo, slog.Default(), time.Hour, time.Hour).
+				Signup(context.Background(), domain.SignupInput{Email: tt.email, Password: tt.password}, "")
+
+			var got *domain.Error
+			if !errors.As(err, &got) || got.Kind != domain.KindInvalid || got.Message != tt.want {
+				t.Fatalf("error = %v, want KindInvalid %q", err, tt.want)
+			}
+			if len(repo.accounts) != 0 {
+				t.Error("invalid signup reached the repository")
+			}
+		})
 	}
 }
 

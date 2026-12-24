@@ -634,6 +634,26 @@ Stable auth-facing codes include:
 - `oauth_state_expired`
 - `oauth_provider_invalid`
 
+Service errors are declared in `services/identity/internal/domain/errors.go` with their code,
+message and `Kind`. The transport maps only the `Kind`, in one place,
+`services/identity/internal/transport/http/stdlib/apierror`:
+
+| Kind | Status | Log level |
+|------|--------|-----------|
+| `KindInvalid` | 400 | INFO |
+| `KindUnauthorized` | 401 | DEBUG |
+| `KindForbidden` | 403 | INFO |
+| `KindConflict` | 409 | INFO |
+| `KindUnavailable` | 503 | ERROR |
+| request canceled by the client | 499 | INFO |
+| `context.DeadlineExceeded` | 504 | ERROR |
+| anything else | 500 | ERROR |
+
+- the `error_kind` log field of these failures equals the response `code`
+- a missing, expired and revoked session all return `unauthorized`; only the log tells them apart
+- the OAuth callback redirects to the web with the same `code` in the `error` query parameter;
+  an internal failure there is reported as `internal_error`, not as a provider error
+
 The web client maps these codes to user-safe messages in `services/web/lib/identity-api.ts`.
 
 ## Audit Logs

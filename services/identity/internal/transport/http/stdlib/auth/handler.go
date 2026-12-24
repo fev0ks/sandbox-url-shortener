@@ -4,7 +4,6 @@ package auth
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -14,6 +13,7 @@ import (
 	"sandbox_url_shortener/internal/platform/requestmeta"
 	"sandbox_url_shortener/services/identity/internal/domain"
 	"sandbox_url_shortener/services/identity/internal/service"
+	"sandbox_url_shortener/services/identity/internal/transport/http/stdlib/apierror"
 	"sandbox_url_shortener/services/identity/internal/transport/http/stdlib/respond"
 )
 
@@ -49,21 +49,13 @@ const (
 	responseStatusSuccess = "success"
 )
 
+// Codes of failures detected by the transport itself. The codes of service errors
+// are declared in the domain package.
 const (
-	authErrorAccountDisabled      = "account_disabled"
-	authErrorAccountExists        = "account_exists"
-	authErrorInternal             = "internal_error"
-	authErrorInvalidCSRF          = "invalid_csrf"
-	authErrorInvalidJSON          = "invalid_json"
-	authErrorInvalidOAuthForm     = "invalid_oauth_form"
-	authErrorInvalidOAuthState    = "invalid_oauth_state"
-	authErrorOAuthLinkingBlocked  = "oauth_linking_blocked"
-	authErrorOAuthProviderError   = "oauth_provider_error"
-	authErrorOAuthProviderInvalid = "oauth_provider_invalid"
-	authErrorOAuthStateExpired    = "oauth_state_expired"
-	authErrorOAuthUnconfigured    = "oauth_unconfigured"
-	authErrorUnauthorized         = "unauthorized"
-	authErrorValidation           = "validation_error"
+	authErrorInternal           = "internal_error"
+	authErrorInvalidJSON        = "invalid_json"
+	authErrorInvalidOAuthForm   = "invalid_oauth_form"
+	authErrorOAuthProviderError = "oauth_provider_error"
 )
 
 const (
@@ -166,7 +158,7 @@ func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 		UserAgent:   r.UserAgent(),
 	}, h.sessionCookieValue(r))
 	if err != nil {
-		h.writeAuthError(w, r, err)
+		h.fail(w, r, err)
 		return
 	}
 	h.setIssuedCookies(w, issued)
@@ -192,7 +184,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		UserAgent:    r.UserAgent(),
 	})
 	if err != nil {
-		h.writeAuthError(w, r, err)
+		h.fail(w, r, err)
 		return
 	}
 	h.setIssuedCookies(w, issued)
@@ -203,7 +195,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CurrentSession(w http.ResponseWriter, r *http.Request) {
 	sessionAccount, err := h.auth.CurrentSession(r.Context(), h.sessionCookieValue(r), time.Now().UTC())
 	if err != nil {
-		h.writeAuthError(w, r, err)
+		h.fail(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, sessionResponse{
@@ -218,7 +210,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.auth.Logout(r.Context(), h.sessionCookieValue(r), time.Now().UTC(), httppolicy.ClientIP(r), r.UserAgent()); err != nil {
-		h.writeAuthError(w, r, err)
+		h.fail(w, r, err)
 		return
 	}
 	http.SetCookie(w, h.expiredCookie(service.SessionCookieName, true))
@@ -259,7 +251,7 @@ func (h *Handler) AppleCallback(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) oauthStart(w http.ResponseWriter, r *http.Request, provider string) {
 	start, err := h.oauth.Start(r.Context(), provider, h.webCallbackURL, time.Now().UTC())
 	if err != nil {
-		h.writeAuthError(w, r, err)
+		h.fail(w, r, err)
 		return
 	}
 	if provider != domain.ProviderApple {
@@ -271,16 +263,16 @@ func (h *Handler) oauthStart(w http.ResponseWriter, r *http.Request, provider st
 
 func (h *Handler) oauthCallback(w http.ResponseWriter, r *http.Request, provider, state, code, userJSON string) {
 	if state == "" {
-		h.redirectResult(w, r, h.webCallbackURL, authErrorInvalidOAuthState)
+		h.redirectResult(w, r, h.webCallbackURL, domain.ErrOAuthStateNotFound.Code)
 		return
 	}
 	if cookie, err := r.Cookie(oauthStateCookiePrefix + provider); err == nil && cookie.Value != "" && cookie.Value != state {
-		h.redirectResult(w, r, h.webCallbackURL, authErrorInvalidOAuthState)
+		h.redirectResult(w, r, h.webCallbackURL, domain.ErrOAuthStateNotFound.Code)
 		return
 	}
 	pkceCookie, err := r.Cookie(oauthPKCECookiePrefix + provider)
 	if err != nil || pkceCookie.Value == "" {
-		h.redirectResult(w, r, h.webCallbackURL, authErrorOAuthProviderInvalid)
+		h.redirectResult(w, r, h.webCallbackURL, domain.ErrOAuthProviderInvalid.Code)
 		return
 	}
 	issued, redirectURL, err := h.oauth.Complete(
@@ -300,7 +292,7 @@ func (h *Handler) oauthCallback(w http.ResponseWriter, r *http.Request, provider
 		if target == "" {
 			target = h.webCallbackURL
 		}
-		h.redirectResult(w, r, target, errorCode(err))
+		h.redirectResult(w, r, target, h.logFailure(r, err).Code)
 		return
 	}
 	h.setIssuedCookies(w, issued)
@@ -312,36 +304,28 @@ func (h *Handler) oauthCallback(w http.ResponseWriter, r *http.Request, provider
 func (h *Handler) validCSRF(w http.ResponseWriter, r *http.Request) bool {
 	cookie, err := r.Cookie(service.CSRFCookieName)
 	if err != nil || service.ValidateCSRF(cookie.Value, r.Header.Get(service.CSRFHeaderName)) != nil {
-		respond.Error(r.Context(), w, http.StatusForbidden, authErrorInvalidCSRF, "invalid csrf token")
+		h.fail(w, r, domain.ErrInvalidCSRF)
 		return false
 	}
 	return true
 }
 
-func (h *Handler) writeAuthError(w http.ResponseWriter, r *http.Request, err error) {
-	status, code, message := http.StatusInternalServerError, authErrorInternal, "identity request failed"
-	switch {
-	case errors.Is(err, domain.ErrInvalidInput):
-		status, code, message = http.StatusBadRequest, authErrorValidation, err.Error()
-	case errors.Is(err, domain.ErrAccountExists):
-		status, code, message = http.StatusConflict, authErrorAccountExists, "account already exists"
-	case errors.Is(err, domain.ErrUnauthorized), errors.Is(err, domain.ErrSessionNotFound), errors.Is(err, domain.ErrSessionExpired), errors.Is(err, domain.ErrSessionRevoked):
-		status, code, message = http.StatusUnauthorized, authErrorUnauthorized, "authentication required"
-	case errors.Is(err, domain.ErrInvalidCSRF):
-		status, code, message = http.StatusForbidden, authErrorInvalidCSRF, "invalid csrf token"
-	case errors.Is(err, domain.ErrAccountDisabled):
-		status, code, message = http.StatusForbidden, authErrorAccountDisabled, "account is disabled"
-	case errors.Is(err, domain.ErrOAuthUnconfigured):
-		status, code, message = http.StatusServiceUnavailable, authErrorOAuthUnconfigured, "oauth provider is not configured"
-	case errors.Is(err, domain.ErrOAuthLinkingBlocked):
-		status, code, message = http.StatusConflict, authErrorOAuthLinkingBlocked, "provider account could not be linked safely"
-	case errors.Is(err, domain.ErrOAuthProviderInvalid), errors.Is(err, domain.ErrOAuthStateNotFound), errors.Is(err, domain.ErrOAuthStateExpired):
-		status, code, message = http.StatusBadRequest, errorCode(err), "oauth authentication failed"
-	}
-	if status >= 500 {
-		h.log.ErrorContext(r.Context(), "identity handler error", "operation", operationAuthHTTP, "error", err)
-	}
-	respond.Error(r.Context(), w, status, code, message)
+// fail reports a service error to the client as JSON and logs it.
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+	resp := h.logFailure(r, err)
+	respond.Error(r.Context(), w, resp.Status, resp.Code, resp.Message)
+}
+
+// logFailure logs a service error and returns how to report it to the client.
+// It is the only place that logs service errors, so each one is logged once.
+func (h *Handler) logFailure(r *http.Request, err error) apierror.Response {
+	resp := apierror.From(r.Context(), err)
+	h.log.LogAttrs(r.Context(), resp.Level, "identity request failed",
+		slog.String("operation", operationAuthHTTP),
+		slog.String("error_kind", resp.Code),
+		slog.Any("error", err),
+	)
+	return resp
 }
 
 func (h *Handler) setIssuedCookies(w http.ResponseWriter, issued *service.IssuedSession) {
@@ -468,19 +452,4 @@ func (h *Handler) redirectResult(w http.ResponseWriter, r *http.Request, target,
 	}
 	parsed.RawQuery = q.Encode()
 	http.Redirect(w, r, parsed.String(), http.StatusFound)
-}
-
-func errorCode(err error) string {
-	switch {
-	case errors.Is(err, domain.ErrOAuthLinkingBlocked):
-		return authErrorOAuthLinkingBlocked
-	case errors.Is(err, domain.ErrOAuthStateExpired):
-		return authErrorOAuthStateExpired
-	case errors.Is(err, domain.ErrOAuthStateNotFound):
-		return authErrorInvalidOAuthState
-	case errors.Is(err, domain.ErrOAuthUnconfigured):
-		return authErrorOAuthUnconfigured
-	default:
-		return authErrorOAuthProviderInvalid
-	}
 }

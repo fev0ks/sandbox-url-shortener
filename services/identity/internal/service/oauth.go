@@ -232,11 +232,8 @@ func oauthErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, domain.ErrOAuthProviderInvalid) ||
-		errors.Is(err, domain.ErrOAuthLinkingBlocked) ||
-		errors.Is(err, domain.ErrOAuthStateNotFound) ||
-		errors.Is(err, domain.ErrOAuthStateExpired) ||
-		errors.Is(err, domain.ErrOAuthUnconfigured) {
+	var known *domain.Error
+	if errors.As(err, &known) {
 		return err
 	}
 	return errors.Join(domain.ErrOAuthProviderInvalid, err)
