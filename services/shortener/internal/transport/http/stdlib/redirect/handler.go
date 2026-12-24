@@ -3,7 +3,6 @@ package redirect
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"sandbox_url_shortener/internal/platform/metrics"
 	"sandbox_url_shortener/internal/platform/requestmeta"
 	"sandbox_url_shortener/services/shortener/internal/domain"
+	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/apierror"
 )
 
 // Handler holds the dependencies needed to resolve and redirect short codes.
@@ -54,39 +54,39 @@ func (h *Handler) Redirect(w http.ResponseWriter, r *http.Request) {
 		UserAgent:  r.UserAgent(),
 		Referer:    r.Referer(),
 	})
-	switch {
-	case errors.Is(err, domain.ErrNotFound):
-		metrics.ObserveRedirectResolve("shortener", "not_found")
-		h.log.InfoContext(r.Context(), "redirect target not found",
+	if err != nil {
+		resp := apierror.From(r.Context(), err)
+		metrics.ObserveRedirectResolve("shortener", resolveResult(resp.Status))
+		h.log.LogAttrs(r.Context(), resp.Level, "redirect failed",
 			slog.String("operation", "redirect_resolve"),
-			slog.String("error_kind", "not_found"),
+			slog.String("error_kind", resp.Code),
 			slog.String("short_code", shortCode),
+			slog.Any("error", err),
 		)
-		http.Error(w, "Not Found", http.StatusNotFound)
-	case errors.Is(err, domain.ErrLinkGone):
-		metrics.ObserveRedirectResolve("shortener", "gone")
-		h.log.InfoContext(r.Context(), "redirect target gone",
-			slog.String("operation", "redirect_resolve"),
-			slog.String("error_kind", "link_gone"),
-			slog.String("short_code", shortCode),
-		)
-		http.Error(w, "Gone", http.StatusGone)
-	case err != nil:
-		metrics.ObserveRedirectResolve("shortener", "error")
-		h.log.ErrorContext(r.Context(), "failed to resolve link",
-			slog.String("operation", "redirect_resolve"),
-			slog.String("error_kind", "resolve_failed"),
-			"error", err,
-			"short_code", shortCode,
-		)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		// The client is a browser following a link, so the body is plain text.
+		http.Error(w, http.StatusText(resp.Status), resp.Status)
+		return
+	}
+
+	metrics.ObserveRedirectResolve("shortener", "success")
+	h.log.DebugContext(r.Context(), "redirect resolved",
+		slog.String("operation", "redirect_resolve"),
+		slog.String("short_code", shortCode),
+		slog.String("link_id", link.ID.String()),
+	)
+	http.Redirect(w, r, link.OriginalURL, http.StatusFound)
+}
+
+// resolveResult returns the metric label for a failed redirect.
+func resolveResult(status int) string {
+	switch status {
+	case http.StatusNotFound:
+		return "not_found"
+	case http.StatusGone:
+		return "gone"
+	case apierror.StatusClientClosedRequest:
+		return "canceled"
 	default:
-		metrics.ObserveRedirectResolve("shortener", "success")
-		h.log.DebugContext(r.Context(), "redirect resolved",
-			slog.String("operation", "redirect_resolve"),
-			slog.String("short_code", shortCode),
-			slog.String("link_id", link.ID.String()),
-		)
-		http.Redirect(w, r, link.OriginalURL, http.StatusFound)
+		return "error"
 	}
 }

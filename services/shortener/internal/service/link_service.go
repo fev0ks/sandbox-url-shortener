@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"sandbox_url_shortener/internal/platform/eventing"
 	"sandbox_url_shortener/internal/platform/metrics"
@@ -59,15 +60,19 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 		slog.Int64("max_clicks", input.MaxClicks),
 	)
 
+	now := time.Now().UTC()
+	if err := input.Validate(now); err != nil {
+		metrics.ObserveLinkCreate("shortener", "invalid_input")
+		return nil, fmt.Errorf("link service create: %w", err)
+	}
+
 	id, err := uuid.NewV7()
 	if err != nil {
 		metrics.ObserveLinkCreate("shortener", "uuid_failed")
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "generate_uuid_failed")
+		failSpan(ctx, span, err, "generate_uuid_failed")
 		return nil, fmt.Errorf("link service create: generate uuid: %w", err)
 	}
 
-	now := time.Now().UTC()
 	link := &domain.Link{
 		ID:          id,
 		OriginalURL: input.OriginalURL,
@@ -82,8 +87,7 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 		code, err := shortcode.Generate()
 		if err != nil {
 			metrics.ObserveLinkCreate("shortener", "shortcode_failed")
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "generate_short_code_failed")
+			failSpan(ctx, span, err, "generate_short_code_failed")
 			return nil, fmt.Errorf("link service create: generate short code: %w", err)
 		}
 		link.ShortCode = code
@@ -110,8 +114,7 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 		}
 		if !errors.Is(err, domain.ErrShortCodeCollision) {
 			metrics.ObserveLinkCreate("shortener", "repo_failed")
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "repo_create_failed")
+			failSpan(ctx, span, err, "repo_create_failed")
 			return nil, fmt.Errorf("link service create: %w", err)
 		}
 
@@ -126,6 +129,18 @@ func (s *LinkService) Create(ctx context.Context, input domain.CreateLinkInput) 
 	metrics.ObserveLinkCreate("shortener", "collision_exhausted")
 	span.SetStatus(codes.Error, "collision_exhausted")
 	return nil, fmt.Errorf("link service create: exhausted %d collision retries", maxCollisionRetries)
+}
+
+// failSpan marks the span as failed. A domain.Error and a request abandoned by
+// the client are ordinary outcomes, so they leave the span alone.
+func failSpan(ctx context.Context, span trace.Span, err error, description string) {
+	abandoned := errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
+	var expected *domain.Error
+	if abandoned || errors.As(err, &expected) {
+		return
+	}
+	span.RecordError(err)
+	span.SetStatus(codes.Error, description)
 }
 
 // GetByID returns an active link by its internal ID.
@@ -261,8 +276,7 @@ func (s *LinkService) Resolve(ctx context.Context, shortCode string) (*domain.Li
 			span.SetAttributes(attribute.String("cache.result", cacheResult))
 			metrics.ObserveRedirectCache("shortener", cacheResult)
 		}
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "cache_touch_failed")
+		failSpan(ctx, span, err, "cache_touch_failed")
 		return nil, err
 	} else if ok {
 		if cacheResult != "" {
@@ -278,8 +292,7 @@ func (s *LinkService) Resolve(ctx context.Context, shortCode string) (*domain.Li
 
 	link, err := s.repo.ResolveAndIncrement(ctx, shortCode)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "resolve_and_increment_failed")
+		failSpan(ctx, span, err, "resolve_and_increment_failed")
 		return nil, err
 	}
 
@@ -366,8 +379,7 @@ func (s *LinkService) ResolveAndTrackVisit(ctx context.Context, shortCode string
 
 	link, err := s.Resolve(ctx, shortCode)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "resolve_failed")
+		failSpan(ctx, span, err, "resolve_failed")
 		return nil, err
 	}
 	if s.visitPublisher == nil {

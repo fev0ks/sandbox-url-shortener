@@ -106,6 +106,8 @@ Default flow for very small clear changes:
 
 - Use `context.Context` first on public boundaries where applicable
 - Wrap errors with `%w`
+- Report expected failures as domain errors with a `Kind` and map `Kind` to a response in one place in
+  the transport layer; do not branch on individual errors in handlers
 - Do not use `context.Background()` in business logic
 - Do not log secrets, tokens, or sensitive payloads
 - Do not use panic for expected runtime errors

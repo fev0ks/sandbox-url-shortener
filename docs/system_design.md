@@ -618,8 +618,8 @@ Error responses use a consistent JSON shape:
 ```json
 {
   "error": {
-    "code": "link_not_found",
-    "message": "short code not found or deleted",
+    "code": "not_found",
+    "message": "link not found",
     "request_id": "req-abc-123"
   }
 }
@@ -630,6 +630,26 @@ Fields:
 - `code`: machine-readable error identifier (snake_case)
 - `message`: human-readable description
 - `request_id`: correlation id from the request context
+
+`shortener` maps service errors to responses in one place,
+`services/shortener/internal/transport/http/stdlib/apierror`:
+
+| Error | Status | `code` | Log level |
+|-------|--------|--------|-----------|
+| `domain.KindInvalid` | 400 | from the error, `validation_error` | DEBUG |
+| `domain.KindNotFound` | 404 | from the error, `not_found` | INFO |
+| `domain.KindGone` | 410 | from the error, `link_gone` | INFO |
+| request canceled by the client | 499 | `client_closed_request` | INFO |
+| `context.DeadlineExceeded` | 504 | `timeout` | ERROR |
+| anything else | 500 | `internal_error` | ERROR |
+
+- the `error_kind` log field of these failures equals `code`
+- a new domain error needs only a declaration in `services/shortener/internal/domain/errors.go`;
+  the mapping changes only for a new `Kind`
+- only `domain.Error` text reaches the client; other errors are logged and replaced with a fixed
+  message
+- the service rejects a new link unless `original_url` is an absolute `http` or `https` URL,
+  `max_clicks` is not negative and `expires_at` is in the future
 
 The redirect endpoint (`GET /{shortCode}`) returns HTTP status codes directly (`302`, `404`, `410`)
 without a JSON body, since the client is typically a browser following a link.

@@ -515,18 +515,35 @@ implementation; everywhere else depends on the abstraction.
 
 ### 4.3 Domain errors
 
-Sentinel errors live in `services/<service>/internal/domain/errors.go`:
+Expected failures are domain errors declared in `services/<service>/internal/domain/errors.go`:
 
 ```go
+type Kind int // KindInvalid, KindNotFound, KindGone, ...
+
+type Error struct {
+    Kind    Kind   // decides the transport response
+    Code    string // stable identifier for clients
+    Message string // safe to return to clients
+}
+
 var (
-    ErrNotFound      = errors.New("entity not found")
-    ErrAlreadyExists = errors.New("entity already exists")
+    ErrNotFound = &Error{Kind: KindNotFound, Code: "not_found", Message: "entity not found"}
     // ...
 )
 ```
 
-Repositories return them, services pass them through, handlers map them to HTTP status
-codes via `errors.Is`. No layer-specific error wrappers leak past their boundary.
+Repositories return them, services pass them through, and the transport layer maps `Kind` to HTTP
+responses in one function, so handlers contain no per-error branches and a new error does not touch
+the transport. See `services/shortener/internal/transport/http/stdlib/apierror`.
+
+Rules:
+- **Declare a domain error only if a client or the calling code reacts to it.** Wrap everything else
+  with `%w`; it becomes a generic 500 and its text stays in the log.
+- **Add a `Kind` only for a new kind of response**, never per entity.
+- **`Kind` knows nothing about HTTP.** A sentinel handled inside the service, such as a retryable
+  collision, stays a plain `errors.New`.
+
+`identity` still uses plain sentinels with a `switch` in its handler.
 
 ---
 

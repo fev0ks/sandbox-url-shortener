@@ -9,16 +9,15 @@ package link
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/google/uuid"
 
 	"sandbox_url_shortener/internal/platform/httppolicy"
 	"sandbox_url_shortener/internal/platform/requestmeta"
 	"sandbox_url_shortener/services/shortener/internal/domain"
+	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/apierror"
 	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/respond"
 )
 
@@ -165,7 +164,7 @@ func (h *Handler) createWithIdempotency(w http.ResponseWriter, r *http.Request, 
 }
 
 // createInner is the fresh-create flow. It enforces the per-IP rate limit
-// (if configured), then decodes, validates, and calls the service.
+// (if configured), then decodes the body and calls the service.
 // Limiter errors fail open: a warning is logged and the request proceeds.
 func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 	if h.rateLimiter != nil {
@@ -201,15 +200,6 @@ func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if strings.TrimSpace(req.OriginalURL) == "" {
-		h.log.DebugContext(r.Context(), "create link request rejected: original_url missing",
-			slog.String("operation", "link_create"),
-			slog.String("error_kind", "validation_error"),
-		)
-		respond.Error(r.Context(), w, http.StatusBadRequest, "validation_error", "original_url is required")
-		return
-	}
-
 	input := domain.CreateLinkInput{
 		OriginalURL: req.OriginalURL,
 		Title:       req.Title,
@@ -228,12 +218,7 @@ func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 
 	link, err := h.svc.Create(r.Context(), input)
 	if err != nil {
-		h.log.ErrorContext(r.Context(), "failed to create link",
-			slog.String("operation", "link_create"),
-			slog.String("error_kind", "create_failed"),
-			"error", err,
-		)
-		respond.Error(r.Context(), w, http.StatusInternalServerError, "internal_error", "failed to create link")
+		h.fail(w, r, "link_create", err)
 		return
 	}
 
@@ -249,15 +234,8 @@ func (h *Handler) createInner(w http.ResponseWriter, r *http.Request) {
 
 // GetByID handles GET /api/v1/links/{id}.
 func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
-	idStr := r.PathValue("id")
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		h.log.DebugContext(r.Context(), "get link request rejected: invalid id",
-			slog.String("operation", "link_get"),
-			slog.String("error_kind", "invalid_id"),
-			slog.String("id", idStr),
-		)
-		respond.Error(r.Context(), w, http.StatusBadRequest, "invalid_id", "id must be a valid UUID")
+	id, ok := h.parseID(w, r, "link_get")
+	if !ok {
 		return
 	}
 
@@ -267,22 +245,7 @@ func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
 	)
 	link, err := h.svc.GetByID(r.Context(), id)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			h.log.InfoContext(r.Context(), "link not found",
-				slog.String("operation", "link_get"),
-				slog.String("error_kind", "not_found"),
-				slog.String("link_id", id.String()),
-			)
-			respond.Error(r.Context(), w, http.StatusNotFound, "not_found", "link not found")
-			return
-		}
-		h.log.ErrorContext(r.Context(), "failed to get link",
-			slog.String("operation", "link_get"),
-			slog.String("error_kind", "get_failed"),
-			"error", err,
-			slog.String("link_id", id.String()),
-		)
-		respond.Error(r.Context(), w, http.StatusInternalServerError, "internal_error", "failed to get link")
+		h.fail(w, r, "link_get", err, slog.String("link_id", id.String()))
 		return
 	}
 
@@ -299,12 +262,7 @@ func (h *Handler) ListRecent(w http.ResponseWriter, r *http.Request) {
 	h.log.DebugContext(r.Context(), "listing recent links", slog.String("operation", "link_list_recent"))
 	links, err := h.svc.ListRecent(r.Context())
 	if err != nil {
-		h.log.ErrorContext(r.Context(), "failed to list recent links",
-			slog.String("operation", "link_list_recent"),
-			slog.String("error_kind", "list_failed"),
-			"error", err,
-		)
-		respond.Error(r.Context(), w, http.StatusInternalServerError, "internal_error", "failed to list links")
+		h.fail(w, r, "link_list_recent", err)
 		return
 	}
 
@@ -332,34 +290,19 @@ func (h *Handler) changeState(
 	action string,
 	changeFn func(context.Context, uuid.UUID) (*domain.Link, error),
 ) {
-	id, err := h.parseID(w, r)
-	if err != nil {
+	operation := "link_" + action
+	id, ok := h.parseID(w, r, operation)
+	if !ok {
 		return
 	}
 
-	operation := "link_" + action
 	h.log.DebugContext(r.Context(), action+" link",
 		slog.String("operation", operation),
 		slog.String("link_id", id.String()),
 	)
 	link, err := changeFn(r.Context(), id)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			h.log.InfoContext(r.Context(), action+" skipped: link not found",
-				slog.String("operation", operation),
-				slog.String("error_kind", "not_found"),
-				slog.String("link_id", id.String()),
-			)
-			respond.Error(r.Context(), w, http.StatusNotFound, "not_found", "link not found")
-			return
-		}
-		h.log.ErrorContext(r.Context(), "failed to "+action+" link",
-			slog.String("operation", operation),
-			slog.String("error_kind", action+"_failed"),
-			"error", err,
-			slog.String("link_id", id.String()),
-		)
-		respond.Error(r.Context(), w, http.StatusInternalServerError, "internal_error", "failed to "+action+" link")
+		h.fail(w, r, operation, err, slog.String("link_id", id.String()))
 		return
 	}
 
@@ -373,8 +316,8 @@ func (h *Handler) changeState(
 
 // Delete handles DELETE /api/v1/links/{id}.
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	id, err := h.parseID(w, r)
-	if err != nil {
+	id, ok := h.parseID(w, r, "link_delete")
+	if !ok {
 		return
 	}
 
@@ -382,24 +325,8 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		slog.String("operation", "link_delete"),
 		slog.String("link_id", id.String()),
 	)
-	err = h.svc.SoftDelete(r.Context(), id)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			h.log.InfoContext(r.Context(), "delete skipped: link not found",
-				slog.String("operation", "link_delete"),
-				slog.String("error_kind", "not_found"),
-				slog.String("link_id", id.String()),
-			)
-			respond.Error(r.Context(), w, http.StatusNotFound, "not_found", "link not found")
-			return
-		}
-		h.log.ErrorContext(r.Context(), "failed to delete link",
-			slog.String("operation", "link_delete"),
-			slog.String("error_kind", "delete_failed"),
-			"error", err,
-			slog.String("link_id", id.String()),
-		)
-		respond.Error(r.Context(), w, http.StatusInternalServerError, "internal_error", "failed to delete link")
+	if err := h.svc.SoftDelete(r.Context(), id); err != nil {
+		h.fail(w, r, "link_delete", err, slog.String("link_id", id.String()))
 		return
 	}
 
@@ -410,17 +337,31 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// parseID extracts and validates the {id} path parameter.
-func (h *Handler) parseID(w http.ResponseWriter, r *http.Request) (uuid.UUID, error) {
+// parseID extracts the {id} path parameter. It writes the error response and
+// returns false if the parameter is not a UUID.
+func (h *Handler) parseID(w http.ResponseWriter, r *http.Request, operation string) (uuid.UUID, bool) {
 	idStr := r.PathValue("id")
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		h.log.DebugContext(r.Context(), "request rejected: invalid uuid",
+			slog.String("operation", operation),
 			slog.String("error_kind", "invalid_id"),
 			slog.String("id", idStr),
 		)
 		respond.Error(r.Context(), w, http.StatusBadRequest, "invalid_id", "id must be a valid UUID")
-		return uuid.Nil, err
+		return uuid.Nil, false
 	}
-	return id, nil
+	return id, true
+}
+
+// fail reports a service error to the client and logs it. It is the only place
+// that logs service errors, so each failure appears in the log once.
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, operation string, err error, attrs ...slog.Attr) {
+	resp := apierror.From(r.Context(), err)
+	h.log.LogAttrs(r.Context(), resp.Level, "link request failed", append(attrs,
+		slog.String("operation", operation),
+		slog.String("error_kind", resp.Code),
+		slog.Any("error", err),
+	)...)
+	respond.Error(r.Context(), w, resp.Status, resp.Code, resp.Message)
 }
