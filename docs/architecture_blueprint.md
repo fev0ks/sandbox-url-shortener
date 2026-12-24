@@ -319,10 +319,10 @@ func (a *App) buildRouter() http.Handler {
 
     // Cross-cutting middleware — first entry runs first at request time.
     return middleware.Compose(mux,
-        middleware.Recovery,
         middleware.RequestID,
         middleware.CorrelationID,
         middleware.Logging(a.log),
+        middleware.Recovery(a.log), // innermost, so panics are logged and counted as 500s
     )
 }
 ```
@@ -340,6 +340,8 @@ func (a *App) initHTTPServer() {
         ReadTimeout:  5 * time.Second,
         WriteTimeout: 10 * time.Second,
         IdleTimeout:  60 * time.Second,
+        // net/http reports panics that Recovery cannot see here.
+        ErrorLog: slog.NewLogLogger(a.log.Handler(), slog.LevelError),
     }
 }
 ```
@@ -631,10 +633,9 @@ between an HTTP handler and a worker job that want to bind a long-lived attribut
 Standard order, applied in `initHTTPServer`:
 
 ```
-recovery → request_id → correlation_id → telemetry → metrics → logging → handler
+request_id → correlation_id → telemetry → metrics → logging → recovery → handler
 ```
 
-- **`recovery`** catches panics, logs with stack, returns standard JSON error.
 - **`request_id`** reads `X-Request-ID` or generates one, stores in context, sets on
   response header.
 - **`correlation_id`** reads `X-Correlation-ID` or falls back to `request_id`.
@@ -642,6 +643,9 @@ recovery → request_id → correlation_id → telemetry → metrics → logging
 - **`metrics`** records HTTP duration and status labels.
 - **`logging`** emits one structured line per request with method, path, status, duration,
   request_id, correlation_id, and trace_id when available.
+- **`recovery`** catches panics, logs with stack, returns standard JSON error. It is innermost so
+  that the middlewares above see a 500. It passes `http.ErrAbortHandler` on to `net/http`. Panics in
+  the outer middlewares end up in `http.Server.ErrorLog`, which writes to the structured logger.
 
 ### 6.3 Health and metrics ports
 

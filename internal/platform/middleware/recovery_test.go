@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -121,4 +122,28 @@ func TestRecovery_RecoversFromNonStringPanic(t *testing.T) {
 	if !strings.Contains(buf.String(), `"panic":"{42}"`) {
 		t.Errorf("expected struct panic to be %%v-formatted, got: %s", buf.String())
 	}
+}
+
+// TestRecovery_PropagatesAbortHandler checks that the sentinel reaches net/http,
+// which aborts the response on it without logging.
+func TestRecovery_PropagatesAbortHandler(t *testing.T) {
+	var buf bytes.Buffer
+	inner := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		panic(http.ErrAbortHandler)
+	})
+	handler := Recovery(newTestLogger(&buf))(inner)
+	rec := httptest.NewRecorder()
+
+	defer func() {
+		if got, _ := recover().(error); !errors.Is(got, http.ErrAbortHandler) {
+			t.Errorf("recovered = %v, want http.ErrAbortHandler", got)
+		}
+		if rec.Body.Len() != 0 {
+			t.Errorf("body = %q, want nothing written to an aborted response", rec.Body.String())
+		}
+		if buf.Len() != 0 {
+			t.Errorf("expected no logs for an aborted response, got: %s", buf.String())
+		}
+	}()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 }

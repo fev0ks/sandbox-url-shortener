@@ -11,9 +11,9 @@ type Middleware func(http.Handler) http.Handler
 // in execution order — no mental reversal of nested calls.
 //
 //	handler = Compose(mux,
-//	    Recovery,             // 1. runs first
-//	    RequestID,            // 2.
-//	    Logging(base),        // 3.
+//	    RequestID,            // 1. runs first
+//	    Logging(base),        // 2.
+//	    Recovery(base),       // 3. closest to the handler
 //	)
 func Compose(handler http.Handler, mws ...Middleware) http.Handler {
 	for i := len(mws) - 1; i >= 0; i-- {

@@ -176,12 +176,12 @@ func (a *App) initHTTPServer() {
 	a.stats.Register(mux)
 
 	handler := middleware.Compose(mux,
-		middleware.Recovery(a.log),
 		middleware.RequestID,
 		middleware.CorrelationID,
 		telemetry.HTTPMiddleware("analytics"),
 		metrics.HTTPMiddleware("analytics"),
 		middleware.Logging(a.log),
+		middleware.Recovery(a.log), // inside observability so panics are counted as 500s
 	)
 
 	a.srv = &http.Server{
@@ -190,6 +190,8 @@ func (a *App) initHTTPServer() {
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
+		// net/http reports panics that Recovery cannot see here.
+		ErrorLog: slog.NewLogLogger(a.log.Handler(), slog.LevelError),
 	}
 }
 

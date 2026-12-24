@@ -1,10 +1,15 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
+
+	"sandbox_url_shortener/internal/platform/logger"
+	"sandbox_url_shortener/services/mcp-logs/internal/config"
 )
 
 func TestHTTPStartsAndStopsWithUnavailableUpstreams(t *testing.T) {
@@ -40,5 +45,27 @@ func TestInvalidDSNDoesNotLeakConnectionDetails(t *testing.T) {
 	_, err := NewApp(context.Background())
 	if err == nil || strings.Contains(err.Error(), "secret-password") {
 		t.Fatalf("unsafe configuration failure: %v", err)
+	}
+}
+
+// TestHTTPServer_ErrorsAreStructured guards ErrorLog: without it net/http reports
+// panics that Recovery cannot see as plain text on stderr.
+func TestHTTPServer_ErrorsAreStructured(t *testing.T) {
+	var logs bytes.Buffer
+	log := logger.NewWithWriter(&logs, "INFO", "mcp-logs", "test")
+	a := &App{cfg: &config.Config{}, log: log}
+	srv := a.newHTTPServer(context.Background())
+
+	if srv.ErrorLog == nil {
+		t.Fatal("ErrorLog is not set")
+	}
+	srv.ErrorLog.Print("http: panic serving")
+
+	var entry map[string]any
+	if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
+		t.Fatalf("log line is not JSON: %v\nlog: %s", err, logs.String())
+	}
+	if entry["level"] != "ERROR" || entry["service"] != "mcp-logs" || entry["msg"] != "http: panic serving" {
+		t.Errorf("entry = %v, want an ERROR record of mcp-logs", entry)
 	}
 }

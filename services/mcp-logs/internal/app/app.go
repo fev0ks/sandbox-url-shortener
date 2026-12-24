@@ -117,12 +117,17 @@ func (a *App) Run(ctx context.Context) error {
 	return nil
 }
 
-func (a *App) runHTTP(ctx context.Context) error {
-	server := &http.Server{
+func (a *App) newHTTPServer(ctx context.Context) *http.Server {
+	return &http.Server{
 		Addr: a.cfg.HTTPAddress, Handler: a.httpHandler,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: time.Minute,
 		BaseContext: func(net.Listener) context.Context { return ctx },
+		ErrorLog:    slog.NewLogLogger(a.log.Handler(), slog.LevelError),
 	}
+}
+
+func (a *App) runHTTP(ctx context.Context) error {
+	server := a.newHTTPServer(ctx)
 	listener, err := net.Listen("tcp", server.Addr)
 	if err != nil {
 		return fmt.Errorf("listen MCP HTTP: %w", err)
