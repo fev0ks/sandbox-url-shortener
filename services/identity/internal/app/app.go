@@ -3,11 +3,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -16,6 +16,7 @@ import (
 	"sandbox_url_shortener/internal/platform/logger"
 	"sandbox_url_shortener/internal/platform/metrics"
 	"sandbox_url_shortener/internal/platform/middleware"
+	"sandbox_url_shortener/internal/platform/shutdown"
 	"sandbox_url_shortener/internal/platform/telemetry"
 	"sandbox_url_shortener/services/identity/internal/config"
 )
@@ -40,7 +41,7 @@ type App struct {
 	pool    *pgxpool.Pool
 	di      *container
 	srv     *http.Server
-	closers []func() error
+	closers shutdown.Stack
 }
 
 // NewApp initializes all dependencies in order and returns a ready-to-run App.
@@ -61,36 +62,39 @@ func NewApp(ctx context.Context) (*App, error) {
 	return a, nil
 }
 
-// Run starts the HTTP server and blocks until a shutdown signal is received.
-func (a *App) Run(ctx context.Context) {
-	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+// Run starts the HTTP server and blocks until ctx is canceled or the
+// server fails, then releases all resources. It returns nil only after a clean
+// shutdown requested through ctx.
+func (a *App) Run(ctx context.Context) error {
+	ln, err := net.Listen("tcp", a.srv.Addr)
+	if err != nil {
+		return errors.Join(fmt.Errorf("listen: %w", err), a.Shutdown(ctx))
+	}
+	a.log.Info("identity starting", "port", a.cfg.AppPort)
 
-	go func() {
-		a.log.Info("identity starting", "port", a.cfg.AppPort)
-		if err := a.srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			a.log.Error("server error", "error", err)
-		}
-	}()
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- a.srv.Serve(ln) }()
 
-	<-ctx.Done()
-	a.log.Info("shutdown signal received")
-	a.Shutdown(ctx)
+	select {
+	case err = <-serveErr:
+		err = fmt.Errorf("serve http: %w", err)
+	case <-ctx.Done():
+		a.log.Info("shutdown signal received")
+	}
+
+	return errors.Join(err, a.Shutdown(ctx))
 }
 
-// Shutdown gracefully drains the HTTP server and closes all resources in LIFO order.
-func (a *App) Shutdown(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+// Shutdown drains the HTTP server and closes all resources in LIFO
+// order. It ignores the cancellation of ctx and is bounded by shutdown.Timeout.
+func (a *App) Shutdown(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdown.Timeout)
 	defer cancel()
 
-	if err := a.srv.Shutdown(ctx); err != nil {
-		a.log.Error("http shutdown error", "error", err)
-	}
-	for i := len(a.closers) - 1; i >= 0; i-- {
-		if err := a.closers[i](); err != nil {
-			a.log.Error("closer error", "error", err)
-		}
-	}
+	return errors.Join(
+		shutdown.HTTPServer(ctx, a.srv),
+		a.closers.Close(ctx),
+	)
 }
 
 func (a *App) initConfig(ctx context.Context) error {
@@ -107,7 +111,7 @@ func (a *App) initLogger() {
 }
 
 func (a *App) initTelemetry(ctx context.Context) error {
-	shutdown, err := telemetry.InitTracing(ctx, telemetry.Config{
+	stopTracing, err := telemetry.InitTracing(ctx, telemetry.Config{
 		ServiceName:  "identity",
 		Environment:  a.cfg.Env,
 		OTLPEndpoint: a.cfg.OTLPEndpoint,
@@ -115,10 +119,7 @@ func (a *App) initTelemetry(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	shutdownCtx := context.WithoutCancel(ctx)
-	a.addCloser(func() error {
-		return shutdown(shutdownCtx)
-	})
+	a.closers.Add("tracing", stopTracing)
 	return nil
 }
 
@@ -133,7 +134,7 @@ func (a *App) initDB(ctx context.Context) error {
 		return fmt.Errorf("create db pool: %w", err)
 	}
 	a.pool = pool
-	a.addCloser(func() error { pool.Close(); return nil })
+	a.closers.Add("postgres", func(context.Context) error { pool.Close(); return nil })
 	return nil
 }
 
@@ -189,8 +190,4 @@ func (a *App) cors() middleware.Middleware {
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-func (a *App) addCloser(fn func() error) {
-	a.closers = append(a.closers, fn)
 }

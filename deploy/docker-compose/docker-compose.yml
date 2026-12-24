@@ -204,6 +204,7 @@ services:
     build:
       context: ../..
       dockerfile: services/shortener/Dockerfile
+    stop_grace_period: 15s
     ports:
       - "8080:8080"
     env_file:
@@ -239,6 +240,7 @@ services:
     build:
       context: ../..
       dockerfile: services/identity/Dockerfile
+    stop_grace_period: 15s
     ports:
       - "8081:8081"
     env_file:
@@ -296,6 +298,7 @@ services:
     build:
       context: ../..
       dockerfile: services/analytics/Dockerfile
+    stop_grace_period: 15s
     ports:
       - "9090:9090"
     env_file:

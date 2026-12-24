@@ -47,7 +47,7 @@ func TestAsyncLinkVisitPublisher_LogsStructuredFailureFields(t *testing.T) {
 	if err := publisher.PublishLinkVisited(context.Background(), event); err != nil {
 		t.Fatalf("enqueue publish: %v", err)
 	}
-	if err := publisher.Close(); err != nil {
+	if err := publisher.Close(context.Background()); err != nil {
 		t.Fatalf("close publisher: %v", err)
 	}
 
@@ -73,5 +73,52 @@ func TestAsyncLinkVisitPublisher_LogsStructuredFailureFields(t *testing.T) {
 	}
 	if got := entry["short_code"]; got != event.ShortCode {
 		t.Fatalf("short_code = %v, want %s", got, event.ShortCode)
+	}
+}
+
+// blockingLinkVisitPublisher imitates an unavailable Kafka: publishing hangs
+// until the context is done and Close never returns.
+type blockingLinkVisitPublisher struct {
+	block chan struct{}
+}
+
+func (b *blockingLinkVisitPublisher) PublishLinkVisited(ctx context.Context, _ *eventing.LinkVisited) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (b *blockingLinkVisitPublisher) Close() error {
+	<-b.block
+	return nil
+}
+
+func TestAsyncLinkVisitPublisher_CloseIsBoundedWhenKafkaHangs(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&buf, nil))
+	base := &blockingLinkVisitPublisher{block: make(chan struct{})}
+	defer close(base.block)
+
+	publisher := newAsyncLinkVisitPublisher(context.Background(), log, base)
+	for range linkVisitPublishQueueSize {
+		if err := publisher.PublishLinkVisited(context.Background(), &eventing.LinkVisited{}); err != nil {
+			t.Fatalf("enqueue publish: %v", err)
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	closed := make(chan error, 1)
+	go func() { closed <- publisher.Close(ctx) }()
+
+	select {
+	case err := <-closed:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("Close error = %v, want DeadlineExceeded", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close did not respect the deadline")
+	}
+	if !bytes.Contains(buf.Bytes(), []byte(`"msg":"link.visited events dropped on shutdown"`)) {
+		t.Error("dropped events were not logged")
 	}
 }

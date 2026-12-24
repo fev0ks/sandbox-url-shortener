@@ -158,7 +158,7 @@ type App struct {
     pool    *pgxpool.Pool
     di      *container
     srv     *http.Server
-    closers []func() error
+    closers shutdown.Stack
 }
 ```
 
@@ -168,7 +168,7 @@ Fields are grouped by purpose:
   resources that need cleanup.
 - **Container** — `di`, the wired object graph for this binary.
 - **Servers** — `srv`. Lifecycle endpoints (HTTP, gRPC, analytics loops).
-- **Closers** — LIFO list of cleanup functions registered as resources are built.
+- **Closers** — LIFO stack of named cleanup functions registered as resources are built.
 
 ### 3.2 NewApp — strict ordered init
 
@@ -386,30 +386,21 @@ func (a *App) initHTTPServer() {
 ### 3.5 LIFO closers
 
 ```go
-func (a *App) addCloser(fn func() error) {
-    a.closers = append(a.closers, fn)
-}
-
 func (a *App) initDB(ctx context.Context) error {
     // ... build pool ...
     a.pool = pool
-    a.addCloser(func() error { pool.Close(); return nil })
+    a.closers.Add("postgres", func(context.Context) error { pool.Close(); return nil })
     return nil
 }
 
-func (a *App) Shutdown() {
-    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+func (a *App) Shutdown(ctx context.Context) error {
+    ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdown.Timeout)
     defer cancel()
 
-    if err := a.srv.Shutdown(ctx); err != nil {
-        a.log.Error("http shutdown error", "error", err)
-    }
-
-    for i := len(a.closers) - 1; i >= 0; i-- {
-        if err := a.closers[i](); err != nil {
-            a.log.Error("closer error", "error", err)
-        }
-    }
+    return errors.Join(
+        shutdown.HTTPServer(ctx, a.srv),
+        a.closers.Close(ctx),
+    )
 }
 ```
 
@@ -418,44 +409,71 @@ Rules:
   after the resource is built.** Never delegate cleanup to component code.
 - **HTTP server is shut down first** (drain in-flight requests), **then** infrastructure
   closes in reverse construction order.
-- **Closers swallow errors and log them** — shutdown is best-effort; you cannot abort it.
+- **One deadline covers the whole shutdown** (`shutdown.Timeout`). A stuck closer is abandoned,
+  never waited for. Keep the deadline below the orchestrator grace period (`stop_grace_period` in
+  Compose, `terminationGracePeriodSeconds` in Kubernetes).
+- **One failed closer does not stop the rest.** Errors are joined and returned, so an unclean
+  shutdown is logged once by `main` and visible in the exit code.
 
 ### 3.6 Run loop
 
 ```go
-func (a *App) Run(ctx context.Context) {
-    ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
-    defer stop()
+func (a *App) Run(ctx context.Context) error {
+    ln, err := net.Listen("tcp", a.srv.Addr)
+    if err != nil {
+        return errors.Join(fmt.Errorf("listen: %w", err), a.Shutdown(ctx))
+    }
+    a.log.Info("server starting", "port", a.cfg.AppPort)
 
-    go func() {
-        a.log.Info("server starting", "port", a.cfg.AppPort)
-        if err := a.srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-            a.log.Error("server error", "error", err)
-        }
-    }()
+    serveErr := make(chan error, 1)
+    go func() { serveErr <- a.srv.Serve(ln) }()
 
-    <-ctx.Done()
-    a.log.Info("shutdown signal received")
-    a.Shutdown()
+    select {
+    case err = <-serveErr:
+        err = fmt.Errorf("serve http: %w", err)
+    case <-ctx.Done():
+        a.log.Info("shutdown signal received")
+    }
+
+    return errors.Join(err, a.Shutdown(ctx))
 }
 ```
+
+Rules:
+- **`Run` returns an error and never exits the process.** `os.Exit` would skip deferred cleanup.
+- **`Run` knows only about `ctx`, not about signals**, so tests stop it by canceling the context.
+- **A failed server ends `Run`.** The process must not stay alive without serving.
 
 ### 3.7 main.go — tiny
 
 ```go
 // services/shortener/cmd/shortener/main.go
 func main() {
-    ctx := context.Background()
+    os.Exit(run())
+}
+
+func run() int {
+    log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With(slog.String("service", "shortener"))
+
+    ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+    defer stop()
+    context.AfterFunc(ctx, stop) // a second signal kills the process immediately
+
     a, err := app.NewApp(ctx)
     if err != nil {
-        log.Fatalf("failed to init app: %v", err)
+        log.Error("failed to init shortener", "error", err)
+        return exitcode.Failure
     }
-    a.Run(ctx)
+    if err := a.Run(ctx); err != nil {
+        log.Error("shortener failed", "error", err)
+        return exitcode.Failure
+    }
+    return exitcode.Success
 }
 ```
 
 `main.go` is intentionally trivial. It is not a place for wiring; it is the OS entry
-point. All logic lives in `app.NewApp`.
+point: signals in, exit code out. All logic lives in `app.NewApp`.
 
 ---
 

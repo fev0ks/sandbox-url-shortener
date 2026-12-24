@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -14,12 +15,17 @@ import (
 
 	"sandbox_url_shortener/internal/platform/eventing"
 	"sandbox_url_shortener/internal/platform/metrics"
+	"sandbox_url_shortener/internal/platform/shutdown"
 	"sandbox_url_shortener/services/shortener/internal/service"
 )
 
 const (
 	linkVisitPublishQueueSize = 256
 	linkVisitPublishTimeout   = 2 * time.Second
+
+	// linkVisitCloseTimeout bounds the whole Close. Visits are best-effort, so
+	// an unavailable Kafka must not hold back the process shutdown.
+	linkVisitCloseTimeout = 3 * time.Second
 )
 
 type syncLinkVisitPublisher interface {
@@ -31,9 +37,10 @@ type asyncLinkVisitPublisher struct {
 	log    *slog.Logger
 	base   syncLinkVisitPublisher
 	queue  chan queuedLinkVisit
-	wg     sync.WaitGroup
 	once   sync.Once
-	stopCh chan struct{}
+	stopCh chan struct{}      // closed to stop accepting events and start draining
+	abort  context.CancelFunc // cancels in-flight and remaining publishes
+	done   chan struct{}      // closed when the worker has exited
 }
 
 type queuedLinkVisit struct {
@@ -42,15 +49,17 @@ type queuedLinkVisit struct {
 }
 
 func newAsyncLinkVisitPublisher(ctx context.Context, log *slog.Logger, base syncLinkVisitPublisher) *asyncLinkVisitPublisher {
+	runCtx, abort := context.WithCancel(context.WithoutCancel(ctx))
 	p := &asyncLinkVisitPublisher{
 		log:    log,
 		base:   base,
 		queue:  make(chan queuedLinkVisit, linkVisitPublishQueueSize),
 		stopCh: make(chan struct{}),
+		abort:  abort,
+		done:   make(chan struct{}),
 	}
 
-	p.wg.Add(1)
-	go p.run(context.WithoutCancel(ctx))
+	go p.run(runCtx)
 
 	return p
 }
@@ -73,16 +82,29 @@ func (p *asyncLinkVisitPublisher) PublishLinkVisited(ctx context.Context, event 
 	}
 }
 
-func (p *asyncLinkVisitPublisher) Close() error {
+// Close publishes the queued events and closes the base publisher. Events that
+// do not fit into linkVisitCloseTimeout or ctx are dropped and counted.
+func (p *asyncLinkVisitPublisher) Close(ctx context.Context) error {
 	var err error
 
 	p.once.Do(func() {
+		ctx, cancel := context.WithTimeout(ctx, linkVisitCloseTimeout)
+		defer cancel()
+		defer p.abort()
+
 		// Signal shutdown via stopCh only; do NOT close(p.queue) —
 		// sending on a closed channel panics, and concurrent PublishLinkVisited
 		// callers could hit that race.
 		close(p.stopCh)
-		p.wg.Wait()
-		err = p.base.Close()
+
+		select {
+		case <-p.done:
+		case <-ctx.Done():
+			p.abort()
+			<-p.done
+			err = fmt.Errorf("drain link.visited queue: %w", ctx.Err())
+		}
+		err = errors.Join(err, shutdown.Within(ctx, p.base.Close))
 	})
 
 	return err
@@ -125,7 +147,7 @@ func (p *asyncLinkVisitPublisher) publish(baseCtx context.Context, tracer oteltr
 }
 
 func (p *asyncLinkVisitPublisher) run(baseCtx context.Context) {
-	defer p.wg.Done()
+	defer close(p.done)
 
 	tracer := otel.Tracer("shortener.async.publisher")
 
@@ -141,9 +163,25 @@ func (p *asyncLinkVisitPublisher) run(baseCtx context.Context) {
 }
 
 func (p *asyncLinkVisitPublisher) drain(baseCtx context.Context, tracer oteltrace.Tracer) {
+	dropped := 0
+	defer func() {
+		if dropped > 0 {
+			p.log.Warn("link.visited events dropped on shutdown",
+				"operation", "publish_link_visited",
+				"error_kind", "drain_timeout",
+				"dropped", dropped,
+			)
+		}
+	}()
+
 	for {
 		select {
 		case item := <-p.queue:
+			if baseCtx.Err() != nil {
+				metrics.ObserveLinkVisitPublish("shortener", "dropped")
+				dropped++
+				continue
+			}
 			p.publish(baseCtx, tracer, item)
 		default:
 			return

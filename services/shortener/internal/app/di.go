@@ -38,7 +38,9 @@ type container struct {
 	rateLimiter      *redisrepo.FixedWindowLimiter
 	idempotencyStore *redisrepo.IdempotencyStore
 	visitPublisher   service.LinkVisitPublisher
-	visitCloser      interface{ Close() error }
+	visitCloser      interface {
+		Close(ctx context.Context) error
+	}
 
 	// Services — business logic.
 	linkSvc *service.LinkService

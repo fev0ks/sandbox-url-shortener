@@ -2,18 +2,37 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
 
+	"sandbox_url_shortener/internal/platform/exitcode"
 	"sandbox_url_shortener/services/shortener/internal/app"
 )
 
 func main() {
-	ctx := context.Background()
+	os.Exit(run())
+}
+
+func run() int {
+	// The app logger depends on config, so startup failures need their own.
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With(slog.String("service", "shortener"))
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	// Restore the default handling after the first signal, so that a second one
+	// kills the process instead of waiting for the graceful shutdown.
+	context.AfterFunc(ctx, stop)
 
 	a, err := app.NewApp(ctx)
 	if err != nil {
-		log.Fatalf("failed to init shortener: %v", err)
+		log.Error("failed to init shortener", "error", err)
+		return exitcode.Failure
 	}
-
-	a.Run(ctx)
+	if err := a.Run(ctx); err != nil {
+		log.Error("shortener failed", "error", err)
+		return exitcode.Failure
+	}
+	return exitcode.Success
 }
