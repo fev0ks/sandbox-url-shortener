@@ -13,10 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/internal/platform/shutdown"
-	"sandbox_url_shortener/internal/platform/telemetry"
-	"sandbox_url_shortener/services/shortener/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/shutdown"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/telemetry"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/config"
 )
 
 // App is the composition root for the shortener service.

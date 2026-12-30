@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/services/shortener/internal/config"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/link"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/redirect"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/link"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/redirect"
 )
 
 // TestRouter_PanicIsObservable guards the middleware order: a panicking handler

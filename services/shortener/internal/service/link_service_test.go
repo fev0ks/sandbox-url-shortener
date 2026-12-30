@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"sandbox_url_shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
 )
 
 // mockLinkCache is a test double for domain.LinkCache.

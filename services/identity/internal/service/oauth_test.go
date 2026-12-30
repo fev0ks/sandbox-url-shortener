@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"sandbox_url_shortener/services/identity/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/domain"
 )
 
 func TestOAuthServiceStartStoresPKCEAndNonce(t *testing.T) {

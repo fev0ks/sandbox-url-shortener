@@ -7,7 +7,7 @@ import (
 	"errors"
 	"io"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/service"
 )
 
 const (

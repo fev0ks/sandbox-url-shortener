@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"sandbox_url_shortener/services/identity/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/domain"
 )
 
 func TestValidateExistingOAuthLinkingAllowsUnverifiedExistingAccount(t *testing.T) {

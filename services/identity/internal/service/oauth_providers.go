@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
-	"sandbox_url_shortener/services/identity/internal/config"
-	"sandbox_url_shortener/services/identity/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/domain"
 )
 
 const (

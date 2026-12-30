@@ -16,8 +16,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"sandbox_url_shortener/internal/platform/httppolicy"
-	"sandbox_url_shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/httppolicy"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
 )
 
 // stubService is a minimal Service stub for handler tests.

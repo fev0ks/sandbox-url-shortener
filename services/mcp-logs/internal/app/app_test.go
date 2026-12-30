@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/services/mcp-logs/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/config"
 )
 
 func TestHTTPStartsAndStopsWithUnavailableUpstreams(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 
 	"github.com/sethvargo/go-envconfig"
 
-	platformclickhouse "sandbox_url_shortener/internal/platform/clickhouse"
-	"sandbox_url_shortener/internal/platform/eventing"
+	platformclickhouse "github.com/fev0ks/sandbox-url-shortener/internal/platform/clickhouse"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
 )
 
 // Config holds runtime configuration for the analytics service.

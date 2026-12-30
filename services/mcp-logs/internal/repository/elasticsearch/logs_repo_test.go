@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
 )
 
 // capture records the request body the repository sent, which is the only place

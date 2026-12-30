@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/services/shortener/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/config"
 )
 
 const runTestTimeout = 5 * time.Second

@@ -13,10 +13,10 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	oteltrace "go.opentelemetry.io/otel/trace"
 
-	"sandbox_url_shortener/internal/platform/eventing"
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/internal/platform/shutdown"
-	"sandbox_url_shortener/services/shortener/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/shutdown"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/service"
 )
 
 const (

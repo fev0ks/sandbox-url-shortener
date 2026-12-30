@@ -8,8 +8,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"sandbox_url_shortener/internal/platform/httppolicy"
-	"sandbox_url_shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/httppolicy"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
 )
 
 // FixedWindowLimiter is the current production choice for create-rate limiting.

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"sandbox_url_shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
 )
 
 // newTestLogger returns a logger that writes JSON records into buf,

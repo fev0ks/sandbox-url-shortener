@@ -10,7 +10,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"sandbox_url_shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
 )
 
 const (

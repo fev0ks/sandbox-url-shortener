@@ -11,7 +11,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
-	"sandbox_url_shortener/services/analytics/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/domain"
 )
 
 type LinkStatsService struct {

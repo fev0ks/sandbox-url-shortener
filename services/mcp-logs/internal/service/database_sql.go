@@ -7,7 +7,7 @@ import (
 	pg "github.com/pganalyze/pg_query_go/v6"
 	parser "github.com/wasilibs/go-pgquery"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
 )
 
 // The parser is PostgreSQL's own grammar compiled to WASM. Unknown AST forms

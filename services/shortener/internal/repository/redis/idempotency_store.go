@@ -9,8 +9,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/link"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/link"
 )
 
 // IdempotencyStore is a Redis-backed implementation of link.IdempotencyStore.

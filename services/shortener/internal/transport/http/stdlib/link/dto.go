@@ -3,7 +3,7 @@ package link
 import (
 	"time"
 
-	"sandbox_url_shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
 )
 
 // CreateRequest is the JSON body for POST /api/v1/links.

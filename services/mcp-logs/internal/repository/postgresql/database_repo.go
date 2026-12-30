@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
 )
 
 const (

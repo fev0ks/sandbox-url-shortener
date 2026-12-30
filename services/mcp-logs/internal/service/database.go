@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
 )
 
 // DatabaseReader executes a validated query inside an explicit read-only transaction.

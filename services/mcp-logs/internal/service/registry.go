@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
 )
 
 // DiscoveryWindow is how far back the registry looks for a service. It is

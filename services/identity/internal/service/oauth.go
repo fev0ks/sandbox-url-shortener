@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"sandbox_url_shortener/services/identity/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/domain"
 )
 
 // OAuthProvider exchanges authorization codes and normalizes provider claims.

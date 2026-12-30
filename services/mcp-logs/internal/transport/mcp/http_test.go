@@ -18,8 +18,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
-	"sandbox_url_shortener/services/mcp-logs/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/service"
 )
 
 const (

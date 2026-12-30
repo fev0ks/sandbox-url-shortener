@@ -14,12 +14,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"sandbox_url_shortener/internal/platform/httppolicy"
-	"sandbox_url_shortener/internal/platform/middleware"
-	"sandbox_url_shortener/internal/platform/requestmeta"
-	"sandbox_url_shortener/services/shortener/internal/domain"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/apierror"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/respond"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/httppolicy"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/apierror"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/respond"
 )
 
 // createRateLimitNamespace is the key prefix for per-IP create rate limits.

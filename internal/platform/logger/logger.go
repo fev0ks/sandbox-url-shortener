@@ -24,7 +24,7 @@ import (
 	"os"
 	"slices"
 
-	"sandbox_url_shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
 )
 
 // keyOperation is the log field with the stable name of the performed action.

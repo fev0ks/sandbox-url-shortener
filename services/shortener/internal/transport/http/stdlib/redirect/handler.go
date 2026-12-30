@@ -7,12 +7,12 @@ import (
 	"net/http"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/httppolicy"
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/internal/platform/middleware"
-	"sandbox_url_shortener/internal/platform/requestmeta"
-	"sandbox_url_shortener/services/shortener/internal/domain"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/apierror"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/httppolicy"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/apierror"
 )
 
 // Handler holds the dependencies needed to resolve and redirect short codes.

@@ -14,10 +14,10 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	"sandbox_url_shortener/internal/platform/eventing"
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/services/shortener/internal/domain"
-	"sandbox_url_shortener/services/shortener/internal/shortcode"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/shortcode"
 )
 
 const maxCollisionRetries = 5

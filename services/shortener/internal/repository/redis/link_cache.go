@@ -10,8 +10,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
 )
 
 // LinkCache is a Redis-backed implementation of domain.LinkCache.

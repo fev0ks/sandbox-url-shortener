@@ -11,13 +11,13 @@ import (
 	"os"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/services/mcp-logs/internal/config"
-	"sandbox_url_shortener/services/mcp-logs/internal/repository/elasticsearch"
-	"sandbox_url_shortener/services/mcp-logs/internal/repository/postgresql"
-	"sandbox_url_shortener/services/mcp-logs/internal/repository/tempo"
-	"sandbox_url_shortener/services/mcp-logs/internal/service"
-	"sandbox_url_shortener/services/mcp-logs/internal/transport/mcp"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/repository/elasticsearch"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/repository/postgresql"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/repository/tempo"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/transport/mcp"
 )
 
 const serviceName = "mcp-logs"

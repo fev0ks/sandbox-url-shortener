@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"sandbox_url_shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
 )
 
 // LinkVisitPublisher is the exact side-effect boundary the shortener service

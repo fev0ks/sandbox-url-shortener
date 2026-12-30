@@ -11,8 +11,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
-	"sandbox_url_shortener/internal/platform/eventing"
-	"sandbox_url_shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
 )
 
 type execConn interface {

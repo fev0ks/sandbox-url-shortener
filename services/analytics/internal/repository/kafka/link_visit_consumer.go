@@ -9,7 +9,7 @@ import (
 
 	segmentkafka "github.com/segmentio/kafka-go"
 
-	"sandbox_url_shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
 )
 
 // InvalidMessageError signals that a fetched Kafka record cannot be decoded into the shared event contract.

@@ -3,7 +3,7 @@ package middleware
 import (
 	"net/http"
 
-	"sandbox_url_shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
 )
 
 // Operation names the operation a route performs. The logger adds the name to

@@ -48,7 +48,7 @@ tasks:
         find . -type f -name '*.go' ! -path '*/mocks/*' -exec {{.GOFUMPT}} -extra -w {} +
       - |
         echo "Sorting imports with gci..."
-        find . -type f -name '*.go' ! -path '*/mocks/*' -exec {{.GCI}} write -s standard -s default -s "prefix(sandbox_url_shortener)" {} +
+        find . -type f -name '*.go' ! -path '*/mocks/*' -exec {{.GCI}} write -s standard -s default -s "prefix(github.com/fev0ks/sandbox-url-shortener)" {} +
 
   install-golangci-lint:
     desc: "Install golangci-lint into ./bin"

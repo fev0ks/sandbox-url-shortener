@@ -14,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/services/analytics/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/domain"
 )
 
 type stubStatsService struct {

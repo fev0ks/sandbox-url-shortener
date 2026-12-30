@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
-	"sandbox_url_shortener/services/mcp-logs/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/service"
 )
 
 // Tool names are a contract with the model and with the client configuration.

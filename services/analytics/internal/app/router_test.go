@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/services/analytics/internal/config"
-	statshandler "sandbox_url_shortener/services/analytics/internal/transport/http/stdlib/stats"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/config"
+	statshandler "github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/transport/http/stdlib/stats"
 )
 
 // TestRouter_PanicIsObservable guards the middleware order: a panicking handler

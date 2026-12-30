@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"sandbox_url_shortener/services/identity/internal/domain"
-	identitypostgres "sandbox_url_shortener/services/identity/internal/repository/postgres"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/domain"
+	identitypostgres "github.com/fev0ks/sandbox-url-shortener/services/identity/internal/repository/postgres"
 )
 
 func TestAuthServiceSignupAndLogin(t *testing.T) {

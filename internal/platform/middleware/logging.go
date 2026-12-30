@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/httppolicy"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/httppolicy"
 )
 
 // defaultLogSkipPaths are noisy infra endpoints we don't want in access logs.

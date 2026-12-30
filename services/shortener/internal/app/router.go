@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	"sandbox_url_shortener/internal/platform/health"
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/internal/platform/middleware"
-	"sandbox_url_shortener/internal/platform/telemetry"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/health"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/telemetry"
 )
 
 // buildRouter constructs the full HTTP handler tree for the shortener binary.

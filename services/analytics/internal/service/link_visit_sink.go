@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"sandbox_url_shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
 )
 
 // LinkVisitSink is the analytics-side boundary for handling decoded link.visited events.

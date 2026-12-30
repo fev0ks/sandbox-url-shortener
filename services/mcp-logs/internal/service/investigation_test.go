@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
-	"sandbox_url_shortener/services/mcp-logs/internal/repository/elasticsearch"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/repository/elasticsearch"
 )
 
 // fakeLogRepo behaves like the index it stands in for: it sorts by timestamp in

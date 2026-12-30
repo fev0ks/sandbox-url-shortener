@@ -15,11 +15,11 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 
-	"sandbox_url_shortener/internal/platform/eventing"
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/services/analytics/internal/config"
-	kafkarepo "sandbox_url_shortener/services/analytics/internal/repository/kafka"
-	"sandbox_url_shortener/services/analytics/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/config"
+	kafkarepo "github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/repository/kafka"
+	"github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/service"
 )
 
 // Consumer is a long-running analytics runtime job such as a Kafka consumer.

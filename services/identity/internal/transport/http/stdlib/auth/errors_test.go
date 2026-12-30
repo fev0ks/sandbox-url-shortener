@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/services/identity/internal/domain"
-	"sandbox_url_shortener/services/identity/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/service"
 )
 
 const testCallbackURL = "http://web.test/auth/callback"

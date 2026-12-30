@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"sandbox_url_shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
 )
 
 type errorBody struct {

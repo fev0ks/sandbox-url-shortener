@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/eventing"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
 )
 
 type stubSyncLinkVisitPublisher struct {

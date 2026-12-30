@@ -8,7 +8,7 @@ import (
 	"io"
 	"log/slog"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/service"
 )
 
 // serverName and serverVersion identify this server to the client.

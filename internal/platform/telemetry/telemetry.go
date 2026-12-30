@@ -15,8 +15,8 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	oteltrace "go.opentelemetry.io/otel/trace"
 
-	"sandbox_url_shortener/internal/platform/middleware"
-	"sandbox_url_shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
 )
 
 type Config struct {

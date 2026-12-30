@@ -10,13 +10,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	goredis "github.com/redis/go-redis/v9"
 
-	"sandbox_url_shortener/services/shortener/internal/config"
-	kafkarepo "sandbox_url_shortener/services/shortener/internal/repository/kafka"
-	"sandbox_url_shortener/services/shortener/internal/repository/postgres"
-	redisrepo "sandbox_url_shortener/services/shortener/internal/repository/redis"
-	"sandbox_url_shortener/services/shortener/internal/service"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/link"
-	"sandbox_url_shortener/services/shortener/internal/transport/http/stdlib/redirect"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/config"
+	kafkarepo "github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/repository/kafka"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/repository/postgres"
+	redisrepo "github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/repository/redis"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/link"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/transport/http/stdlib/redirect"
 )
 
 // container holds every wired component for the shortener binary,

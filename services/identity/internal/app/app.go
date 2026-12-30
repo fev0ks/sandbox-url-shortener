@@ -12,13 +12,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"sandbox_url_shortener/internal/platform/health"
-	"sandbox_url_shortener/internal/platform/logger"
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/internal/platform/middleware"
-	"sandbox_url_shortener/internal/platform/shutdown"
-	"sandbox_url_shortener/internal/platform/telemetry"
-	"sandbox_url_shortener/services/identity/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/health"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/logger"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/shutdown"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/telemetry"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/config"
 )
 
 const (

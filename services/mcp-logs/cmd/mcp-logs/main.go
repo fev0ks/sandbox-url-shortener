@@ -8,8 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"sandbox_url_shortener/internal/platform/exitcode"
-	"sandbox_url_shortener/services/mcp-logs/internal/app"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/exitcode"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/app"
 )
 
 func main() {

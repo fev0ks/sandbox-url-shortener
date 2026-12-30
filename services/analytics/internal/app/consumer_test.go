@@ -10,8 +10,8 @@ import (
 
 	segmentkafka "github.com/segmentio/kafka-go"
 
-	"sandbox_url_shortener/internal/platform/eventing"
-	kafkarepo "sandbox_url_shortener/services/analytics/internal/repository/kafka"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/eventing"
+	kafkarepo "github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/repository/kafka"
 )
 
 type fakeRepo struct {

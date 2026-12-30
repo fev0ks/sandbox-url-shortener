@@ -5,10 +5,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"sandbox_url_shortener/services/identity/internal/config"
-	"sandbox_url_shortener/services/identity/internal/repository/postgres"
-	"sandbox_url_shortener/services/identity/internal/service"
-	authhandler "sandbox_url_shortener/services/identity/internal/transport/http/stdlib/auth"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/config"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/repository/postgres"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/service"
+	authhandler "github.com/fev0ks/sandbox-url-shortener/services/identity/internal/transport/http/stdlib/auth"
 )
 
 type container struct {

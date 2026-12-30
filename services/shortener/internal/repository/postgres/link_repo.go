@@ -12,8 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"sandbox_url_shortener/internal/platform/metrics"
-	"sandbox_url_shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/metrics"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
 )
 
 // LinkRepo implements domain.LinkRepository backed by PostgreSQL.

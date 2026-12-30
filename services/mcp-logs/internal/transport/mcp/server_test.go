@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
-	"sandbox_url_shortener/services/mcp-logs/internal/repository/elasticsearch"
-	"sandbox_url_shortener/services/mcp-logs/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/repository/elasticsearch"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/service"
 )
 
 type stubLogRepo struct {

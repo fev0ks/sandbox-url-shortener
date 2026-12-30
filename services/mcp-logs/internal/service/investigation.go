@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"sandbox_url_shortener/services/mcp-logs/internal/domain"
-	"sandbox_url_shortener/services/mcp-logs/internal/repository/elasticsearch"
-	"sandbox_url_shortener/services/mcp-logs/internal/repository/tempo"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/repository/elasticsearch"
+	"github.com/fev0ks/sandbox-url-shortener/services/mcp-logs/internal/repository/tempo"
 )
 
 // Result caps. They exist to protect the agent's context window, not the

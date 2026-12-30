@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"sandbox_url_shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
 )
 
 // TestOperationFromContext checks that a record carries exactly one operation:

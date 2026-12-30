@@ -9,13 +9,13 @@ import (
 	"net/url"
 	"time"
 
-	"sandbox_url_shortener/internal/platform/httppolicy"
-	"sandbox_url_shortener/internal/platform/middleware"
-	"sandbox_url_shortener/internal/platform/requestmeta"
-	"sandbox_url_shortener/services/identity/internal/domain"
-	"sandbox_url_shortener/services/identity/internal/service"
-	"sandbox_url_shortener/services/identity/internal/transport/http/stdlib/apierror"
-	"sandbox_url_shortener/services/identity/internal/transport/http/stdlib/respond"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/httppolicy"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/middleware"
+	"github.com/fev0ks/sandbox-url-shortener/internal/platform/requestmeta"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/service"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/transport/http/stdlib/apierror"
+	"github.com/fev0ks/sandbox-url-shortener/services/identity/internal/transport/http/stdlib/respond"
 )
 
 const (

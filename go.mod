@@ -1,4 +1,4 @@
-module sandbox_url_shortener
+module github.com/fev0ks/sandbox-url-shortener
 
 go 1.25.0
 

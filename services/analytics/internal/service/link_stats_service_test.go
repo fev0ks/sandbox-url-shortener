@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"sandbox_url_shortener/services/analytics/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/analytics/internal/domain"
 )
 
 type stubLinkStatsRepo struct {

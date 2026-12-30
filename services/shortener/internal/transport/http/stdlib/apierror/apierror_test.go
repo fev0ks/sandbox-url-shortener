@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"testing"
 
-	"sandbox_url_shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
 )
 
 func TestFrom(t *testing.T) {

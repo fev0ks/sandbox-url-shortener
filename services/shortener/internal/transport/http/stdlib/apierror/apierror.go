@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"sandbox_url_shortener/services/shortener/internal/domain"
+	"github.com/fev0ks/sandbox-url-shortener/services/shortener/internal/domain"
 )
 
 // StatusClientClosedRequest is the nginx convention for a request abandoned by
