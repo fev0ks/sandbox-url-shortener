@@ -369,6 +369,7 @@ func toAccountResponse(account *domain.Account, providers []string) accountRespo
 }
 
 func (h *Handler) sessionCookie(value string, expiresAt time.Time) *http.Cookie {
+	//nolint:gosec // Secure is configurable for local HTTP and defaults to true.
 	return &http.Cookie{
 		Name:     service.SessionCookieName,
 		Value:    value,
@@ -383,6 +384,7 @@ func (h *Handler) sessionCookie(value string, expiresAt time.Time) *http.Cookie 
 }
 
 func (h *Handler) csrfCookie(value string, ttl time.Duration) *http.Cookie {
+	//nolint:gosec // The web client must read the CSRF token; Secure defaults to true.
 	return &http.Cookie{
 		Name:     service.CSRFCookieName,
 		Value:    value,
@@ -396,6 +398,7 @@ func (h *Handler) csrfCookie(value string, ttl time.Duration) *http.Cookie {
 }
 
 func (h *Handler) oauthStateCookie(provider, value string) *http.Cookie {
+	//nolint:gosec // Secure is configurable for local HTTP and defaults to true.
 	return &http.Cookie{
 		Name:     oauthStateCookiePrefix + provider,
 		Value:    value,
@@ -413,6 +416,7 @@ func (h *Handler) oauthPKCECookie(provider, value string) *http.Cookie {
 	if provider == domain.ProviderApple {
 		sameSite = http.SameSiteNoneMode
 	}
+	//nolint:gosec // Apple posts the callback cross-site and needs SameSite=None; Secure defaults to true.
 	return &http.Cookie{
 		Name:     oauthPKCECookiePrefix + provider,
 		Value:    value,
@@ -426,6 +430,7 @@ func (h *Handler) oauthPKCECookie(provider, value string) *http.Cookie {
 }
 
 func (h *Handler) expiredCookie(name string, httpOnly bool) *http.Cookie {
+	//nolint:gosec // Clears a cookie using the attributes it was set with.
 	return &http.Cookie{
 		Name:     name,
 		Value:    "",
@@ -458,5 +463,6 @@ func (h *Handler) redirectResult(w http.ResponseWriter, r *http.Request, target,
 		}
 	}
 	parsed.RawQuery = q.Encode()
+	//nolint:gosec // The target is the configured web callback URL, not user input.
 	http.Redirect(w, r, parsed.String(), http.StatusFound)
 }

@@ -328,6 +328,7 @@ func TestHTTPSessionsBoundToAuthenticatedClientAndRecoverAfterRestart(t *testing
 }
 
 func TestHTTPToolCancellationAndDeadline(t *testing.T) {
+	errUnexpectedSuccess := errors.New("cancelled tool unexpectedly succeeded")
 	for _, explicitCancel := range []bool{false, true} {
 		t.Run(map[bool]string{false: "deadline", true: "client cancellation"}[explicitCancel], func(t *testing.T) {
 			started, stopped := make(chan struct{}), make(chan struct{})
@@ -346,7 +347,7 @@ func TestHTTPToolCancellationAndDeadline(t *testing.T) {
 			go func() {
 				result, err := session.CallTool(ctx, &sdk.CallToolParams{Name: toolListServices, Arguments: map[string]any{"window": "15m"}})
 				if err == nil && !result.IsError {
-					err = errors.New("cancelled tool unexpectedly succeeded")
+					err = errUnexpectedSuccess
 				}
 				done <- err
 			}()
@@ -364,7 +365,10 @@ func TestHTTPToolCancellationAndDeadline(t *testing.T) {
 				t.Fatal("backend context did not cancel")
 			}
 			select {
-			case <-done:
+			case err := <-done:
+				if errors.Is(err, errUnexpectedSuccess) {
+					t.Fatal(err)
+				}
 			case <-time.After(time.Second):
 				t.Fatal("tool call did not finish")
 			}

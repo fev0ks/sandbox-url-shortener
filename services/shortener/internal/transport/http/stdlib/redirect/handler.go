@@ -69,6 +69,7 @@ func (h *Handler) Redirect(w http.ResponseWriter, r *http.Request) {
 		slog.String("short_code", shortCode),
 		slog.String("link_id", link.ID.String()),
 	)
+	//nolint:gosec // Redirecting to the stored external URL is the purpose of a short link.
 	http.Redirect(w, r, link.OriginalURL, http.StatusFound)
 }
 

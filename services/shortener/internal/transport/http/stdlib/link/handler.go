@@ -122,6 +122,7 @@ func (h *Handler) createWithIdempotency(w http.ResponseWriter, r *http.Request, 
 		)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(rec.StatusCode)
+		//nolint:gosec // Replays a stored JSON response with a JSON content type.
 		if _, err := w.Write(rec.ResponseBody); err != nil {
 			return
 		}
